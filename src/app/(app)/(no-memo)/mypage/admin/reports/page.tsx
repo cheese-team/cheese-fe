@@ -119,17 +119,24 @@ const TARGET_NOT_FOUND = /^(?:comment|job post|group post|info post) not found\.
 export default function AdminReportsPage() {
   const searchParams = useSearchParams();
   const updateSearchParams = useUpdateSearchParams();
+
   const statusFilter =
     REPORT_STATUS_TABS.find((tab) => tab.value === searchParams.get('status'))?.value ?? 'all';
   const typeFilter =
     TARGET_TYPE_OPTIONS.find((option) => option.value === searchParams.get('type'))?.value ?? 'all';
+
   const searchValue = searchParams.get('q')?.trim() ?? '';
   const keyword = searchValue.toLowerCase();
+
   const isFiltering = typeFilter !== 'all' || Boolean(keyword);
+
   const { histories, addHistory } = useSearchHistories('admin-reports', EMPTY_SEARCH_HISTORIES);
+
   const list = useAdminReports(statusFilter === 'all' ? undefined : statusFilter);
   const { fetchNextPage, hasNextPage, isFetching, isError } = list;
-  const hasCompleteResults = list.isSuccess && !hasNextPage && !isFetching;
+
+  const hasCompleteResults = list.data !== undefined && !hasNextPage;
+
   const loadedReports =
     list.data?.pages.flatMap((page) =>
       page.items.map((report) => ({
@@ -137,6 +144,7 @@ export default function AdminReportsPage() {
         ...parseReportReason(report.targetType, report.reason),
       })),
     ) ?? [];
+
   const reports = isFiltering
     ? hasCompleteResults
       ? loadedReports.filter(
@@ -146,15 +154,20 @@ export default function AdminReportsPage() {
         )
       : []
     : loadedReports;
+
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+
   const [selection, setSelection] = useState<{
     report: ReportListItem;
     action: ReportAction;
   } | null>(null);
+
   const selectedAction = selection ? REPORT_ACTIONS[selection.action] : null;
+
   const isSubmittingRef = useRef(false);
+
   const { mutateAsync, isPending: isUpdating } = useUpdateAdminReport();
 
   useEffect(() => {
