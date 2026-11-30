@@ -64,7 +64,7 @@ export default function ReportModal({
         aria-describedby={`${formId}-description`}
         aria-busy={isPending}
         tabIndex={-1}
-        className="flex w-[393px] max-w-full flex-col gap-7 rounded-[10px] border border-gray-400 bg-white px-6 py-7"
+        className="flex max-h-[calc(100dvh-2.5rem)] w-[393px] max-w-full flex-col gap-7 overflow-y-auto rounded-[10px] border border-gray-400 bg-white px-6 py-7"
         onKeyDown={(event) => {
           const dialog = dialogRef.current;
           if (
