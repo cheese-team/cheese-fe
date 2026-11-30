@@ -84,6 +84,10 @@ export function useToggleInfoPostLike() {
       );
       await Promise.all([
         queryClient.invalidateQueries({
+          queryKey: communityQueryKeys.infoDetail(variables.infoId),
+          exact: true,
+        }),
+        queryClient.invalidateQueries({
           queryKey: communityQueryKeys.dashboardPopularPosts(),
         }),
         response.isLiked &&
