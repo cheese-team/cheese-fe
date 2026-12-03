@@ -3,6 +3,7 @@ export const problemQueryKeys = {
 
   byUser: (userId: string) => [...problemQueryKeys.all, 'user', userId] as const,
   sets: (userId: string) => [...problemQueryKeys.byUser(userId), 'sets'] as const,
+  adminSets: (userId: string) => [...problemQueryKeys.byUser(userId), 'admin-sets'] as const,
   bySet: (userId: string, problemSetId: string) =>
     [...problemQueryKeys.byUser(userId), 'set', problemSetId] as const,
   detail: (userId: string, problemSetId: string) =>
