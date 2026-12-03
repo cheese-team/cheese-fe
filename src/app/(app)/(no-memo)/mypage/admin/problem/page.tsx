@@ -5,13 +5,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import { ApiError } from '@/api/client';
-import ProblemIcon from '@/assets/icons/settings/admin-problem.svg';
 import CommunityListState from '@/app/(app)/community/_components/CommunityListState';
 import {
   PROBLEM_MAIN_CATEGORY_TABS,
   PROBLEM_SORT_OPTIONS,
 } from '@/app/(app)/problem/_constants/problemFilters';
-import { formatProblemDate } from '@/app/(app)/problem/_utils/mapProblemApi';
+import { formatProblemDate, mapProblemSetSummary } from '@/app/(app)/problem/_utils/mapProblemApi';
 import { Button } from '@/components/common/Button';
 import CategoryTabs from '@/components/common/CategoryTabs';
 import { Chip } from '@/components/common/Chip';
@@ -172,13 +171,13 @@ export default function AdminProblemPage() {
                     <th scope="col" className="px-4 py-3 font-medium">
                       문제집
                     </th>
-                    <th scope="col" className="w-[160px] px-4 py-3 font-medium">
+                    <th scope="col" className="w-[160px] px-4 py-3 text-center font-medium">
                       분류
                     </th>
-                    <th scope="col" className="w-[80px] px-4 py-3 text-right font-medium">
+                    <th scope="col" className="w-[80px] px-4 py-3 text-center font-medium">
                       문항 수
                     </th>
-                    <th scope="col" className="w-[116px] px-4 py-3 font-medium">
+                    <th scope="col" className="w-[116px] px-4 py-3 text-center font-medium">
                       등록일
                     </th>
                   </tr>
@@ -188,36 +187,26 @@ export default function AdminProblemPage() {
                     <tr key={problemSet.id} className="border-border border-t">
                       <th scope="row" className="px-4 py-4 font-medium">
                         <div className="flex items-center gap-3">
-                          {problemSet.thumbnailUrl ? (
-                            <Image
-                              src={problemSet.thumbnailUrl}
-                              alt=""
-                              width={64}
-                              height={40}
-                              className="h-10 w-16 shrink-0 rounded-[5px] object-cover"
-                            />
-                          ) : (
-                            <span className="flex h-10 w-16 shrink-0 items-center justify-center rounded-[5px] bg-gray-100 text-gray-500">
-                              <ProblemIcon aria-hidden="true" className="h-5 w-5" />
-                            </span>
-                          )}
+                          <Image
+                            src={
+                              problemSet.thumbnailUrl ||
+                              `/images/problem/${mapProblemSetSummary(problemSet).thumbnailType}.png`
+                            }
+                            alt=""
+                            width={64}
+                            height={40}
+                            className="h-10 w-16 shrink-0 rounded-[5px] object-cover"
+                          />
                           <span className="min-w-0 wrap-anywhere">{problemSet.title}</span>
                         </div>
                       </th>
-                      <td className="px-4 py-4">
-                        <div className="flex flex-col items-start gap-1">
-                          <Chip className="bg-gray-100">
-                            {getCategoryLabel(problemSet.category)}
-                          </Chip>
-                          <span className="text-text-muted wrap-anywhere">
-                            {problemSet.subCategory}
-                          </span>
-                        </div>
+                      <td className="px-4 py-4 text-center">
+                        <Chip className="bg-gray-100">{getCategoryLabel(problemSet.category)}</Chip>
                       </td>
-                      <td className="px-4 py-4 text-right tabular-nums">
+                      <td className="px-4 py-4 text-center tabular-nums">
                         {problemSet.totalQuestionCount}
                       </td>
-                      <td className="px-4 py-4 text-gray-600">
+                      <td className="px-4 py-4 text-center text-gray-600">
                         <time dateTime={problemSet.createdAt}>
                           {formatProblemDate(problemSet.createdAt)}
                         </time>
