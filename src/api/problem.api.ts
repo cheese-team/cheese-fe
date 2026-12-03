@@ -23,6 +23,19 @@ export type ApiProblemSetSummary = {
   createdAt: string;
 };
 
+export type CreateProblemSetInput = {
+  title: string;
+  category: string;
+  subCategory: string;
+  description?: string;
+  thumbnailFileId?: string;
+};
+
+export type ApiCreatedProblemSet = CreateProblemSetInput & {
+  id: string;
+  questionCount: number;
+};
+
 export type ApiProblemQuestionSummary = {
   id: string;
   order: number;
@@ -130,6 +143,14 @@ export function getProblemSets({ signal }: ProblemRequest = {}) {
     method: 'GET',
     signal,
     cache: 'no-store',
+  });
+}
+
+/** 관리자 권한으로 문제집의 기본 정보를 등록한다. */
+export function createProblemSet(input: CreateProblemSetInput) {
+  return apiClient<ApiCreatedProblemSet>('/backend-api/problem-sets', {
+    method: 'POST',
+    body: JSON.stringify(input),
   });
 }
 

@@ -19,6 +19,7 @@ import { useAdminProblemSets } from '@/queries/admin/useAdminProblemSets';
 import { useCurrentUser } from '@/queries/auth/useCurrentUser';
 
 import MypageListFilterBar from '../../_components/MypageListFilterBar';
+import CreateProblemSetModal from './_components/CreateProblemSetModal';
 
 const SORT_OPTIONS = PROBLEM_SORT_OPTIONS.filter((option) => option.value !== 'progressDate');
 const EMPTY_SEARCH_HISTORIES: readonly string[] = [];
@@ -31,6 +32,8 @@ function getCategoryLabel(category: string) {
 }
 
 export default function AdminProblemPage() {
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createdMessage, setCreatedMessage] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [sort, setSort] = useState<(typeof SORT_OPTIONS)[number]['value']>('latest');
   const [keyword, setKeyword] = useState('');
@@ -114,14 +117,45 @@ export default function AdminProblemPage() {
 
   return (
     <section aria-label="관리자 문제집 목록" className="flex min-w-0 flex-col gap-5">
-      <CategoryTabs
-        items={categoryTabs}
-        activeValue={category ?? ''}
-        onChange={(value) => setCategory(value || null)}
-        size="sm"
-        className="flex-wrap"
-      />
-
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <CategoryTabs
+          items={categoryTabs}
+          activeValue={category ?? ''}
+          onChange={(value) => setCategory(value || null)}
+          size="sm"
+          className="flex-wrap"
+        />
+        <Button
+          type="button"
+          size={36}
+          paddingX={16}
+          onClick={() => {
+            setCreatedMessage('');
+            setIsCreateOpen(true);
+          }}
+        >
+          문제집 등록
+        </Button>
+      </div>
+      {createdMessage && (
+        <p role="status" className="text-text-success text-sm">
+          {createdMessage}
+        </p>
+      )}
+      {isCreateOpen && isAdmin && currentUser.data && (
+        <CreateProblemSetModal
+          key={currentUser.data.account.userId}
+          userId={currentUser.data.account.userId}
+          onClose={() => setIsCreateOpen(false)}
+          onCreated={() => {
+            setIsCreateOpen(false);
+            setCategory(null);
+            setKeyword('');
+            setSort('latest');
+            setCreatedMessage('문제집이 등록되었습니다.');
+          }}
+        />
+      )}
       <MypageListFilterBar
         sortOptions={SORT_OPTIONS}
         selectedSort={sort}
