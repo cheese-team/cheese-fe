@@ -175,12 +175,12 @@ export default function ProblemQuestionCard({
         <span className="tracking-[-0.02em] text-gray-700">{question.title}</span>
       </div>
 
-      <h1 className="mt-[40px] text-[20px] leading-[30px] font-bold tracking-[-0.04em] text-gray-950">
+      <h1 className="mt-[40px] text-[20px] leading-[30px] font-bold tracking-[-0.04em] wrap-anywhere whitespace-pre-wrap text-gray-950">
         {question.question}
       </h1>
 
       {question.description && (
-        <p className="mt-[12px] text-[16px] leading-[24px] whitespace-pre-wrap text-gray-700">
+        <p className="mt-[12px] text-[16px] leading-[24px] wrap-anywhere whitespace-pre-wrap text-gray-700">
           {question.description}
         </p>
       )}
@@ -249,13 +249,13 @@ export default function ProblemQuestionCard({
           {correctAnswerLabel && (
             <p className="mt-[18px] flex items-center gap-[10px] font-medium tracking-normal text-gray-900">
               <span className="text-[20px] leading-[24px]">정답 :</span>
-              <span className="flex min-h-[24px] items-center text-[18px] leading-[24px]">
+              <span className="flex min-h-[24px] items-center text-[18px] leading-[24px] wrap-anywhere whitespace-pre-wrap">
                 {correctAnswerLabel}
               </span>
             </p>
           )}
           {question.explanation && (
-            <p className="mt-[12px] text-[18px] leading-[24px] font-medium tracking-normal text-gray-900">
+            <p className="mt-[12px] text-[18px] leading-[24px] font-medium tracking-normal wrap-anywhere whitespace-pre-wrap text-gray-900">
               {question.explanation}
             </p>
           )}
@@ -270,7 +270,7 @@ export default function ProblemQuestionCard({
                 작성한 답안을 직접 채점해 주세요.
               </p>
               {question.explanation && (
-                <p className="mt-[12px] text-[16px] leading-[24px] font-medium text-gray-700">
+                <p className="mt-[12px] text-[16px] leading-[24px] font-medium wrap-anywhere whitespace-pre-wrap text-gray-700">
                   해설 : {question.explanation}
                 </p>
               )}
@@ -314,7 +314,9 @@ export default function ProblemQuestionCard({
           {correctAnswerLabel && (
             <p className="mt-[18px] flex items-center gap-[10px] font-medium tracking-normal text-gray-900">
               <span className="text-[20px] leading-[24px]">정답 :</span>
-              <span className="text-[18px] leading-[24px]">{correctAnswerLabel}</span>
+              <span className="text-[18px] leading-[24px] wrap-anywhere whitespace-pre-wrap">
+                {correctAnswerLabel}
+              </span>
             </p>
           )}
         </div>
@@ -325,7 +327,7 @@ export default function ProblemQuestionCard({
           <p className="text-[16px] leading-[24px] font-medium tracking-[-0.04em] text-gray-900">
             Hint 1.
           </p>
-          <p className="mt-[8px] text-[18px] leading-[24px] font-medium tracking-normal text-gray-700">
+          <p className="mt-[8px] text-[18px] leading-[24px] font-medium tracking-normal wrap-anywhere whitespace-pre-wrap text-gray-700">
             {question.hint}
           </p>
         </div>
