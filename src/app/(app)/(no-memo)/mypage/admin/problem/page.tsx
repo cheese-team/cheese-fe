@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -22,6 +22,7 @@ import { useCurrentUser } from '@/queries/auth/useCurrentUser';
 import MypageListFilterBar from '../../_components/MypageListFilterBar';
 import CreateProblemSetModal from './_components/CreateProblemSetModal';
 import AddProblemQuestionsModal from './_components/AddProblemQuestionsModal';
+import DeleteProblemSetConfirm from './_components/DeleteProblemSetConfirm';
 
 const SORT_OPTIONS = PROBLEM_SORT_OPTIONS.filter((option) => option.value !== 'progressDate');
 const EMPTY_SEARCH_HISTORIES: readonly string[] = [];
@@ -36,7 +37,9 @@ function getCategoryLabel(category: string) {
 export default function AdminProblemPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedProblemSet, setSelectedProblemSet] = useState<ApiProblemSetSummary | null>(null);
-  const [createdMessage, setCreatedMessage] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<ApiProblemSetSummary | null>(null);
+  const [statusMessage, setStatusMessage] = useState('');
+  const listRef = useRef<HTMLElement>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [sort, setSort] = useState<(typeof SORT_OPTIONS)[number]['value']>('latest');
   const [keyword, setKeyword] = useState('');
@@ -119,7 +122,12 @@ export default function AdminProblemPage() {
   }
 
   return (
-    <section aria-label="관리자 문제집 목록" className="flex min-w-0 flex-col gap-5">
+    <section
+      ref={listRef}
+      tabIndex={-1}
+      aria-label="관리자 문제집 목록"
+      className="flex min-w-0 flex-col gap-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <CategoryTabs
           items={categoryTabs}
@@ -133,16 +141,16 @@ export default function AdminProblemPage() {
           size={36}
           paddingX={16}
           onClick={() => {
-            setCreatedMessage('');
+            setStatusMessage('');
             setIsCreateOpen(true);
           }}
         >
           문제집 등록
         </Button>
       </div>
-      {createdMessage && (
+      {statusMessage && (
         <p role="status" className="text-text-success text-sm">
-          {createdMessage}
+          {statusMessage}
         </p>
       )}
       {isCreateOpen && isAdmin && currentUser.data && (
@@ -155,7 +163,7 @@ export default function AdminProblemPage() {
             setCategory(null);
             setKeyword('');
             setSort('latest');
-            setCreatedMessage('문제집이 등록되었습니다.');
+            setStatusMessage('문제집이 등록되었습니다.');
           }}
         />
       )}
@@ -167,7 +175,29 @@ export default function AdminProblemPage() {
           onClose={() => setSelectedProblemSet(null)}
           onAdded={(count) => {
             setSelectedProblemSet(null);
-            setCreatedMessage(`${count}개 문항을 추가했습니다.`);
+            setStatusMessage(`${count}개 문항을 추가했습니다.`);
+          }}
+        />
+      )}
+      {deleteTarget && isAdmin && currentUser.data && (
+        <DeleteProblemSetConfirm
+          key={`${currentUser.data.account.userId}-${deleteTarget.id}`}
+          userId={currentUser.data.account.userId}
+          problemSet={deleteTarget}
+          fallbackFocusRef={listRef}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={(alreadyDeleted) => {
+            setDeleteTarget(null);
+            setCategory((previous) =>
+              problemSets.some((item) => item.id !== deleteTarget.id && item.category === previous)
+                ? previous
+                : null,
+            );
+            setStatusMessage(
+              alreadyDeleted
+                ? '이미 삭제된 문제집을 목록에서 정리했습니다.'
+                : '문제집이 삭제되었습니다.',
+            );
           }}
         />
       )}
@@ -213,10 +243,8 @@ export default function AdminProblemPage() {
             />
           ) : (
             <div className="border-border overflow-x-auto rounded-[10px] border">
-              <table className="w-full min-w-[740px] table-fixed text-left text-sm">
-                <caption className="sr-only">
-                  문제집 제목, 분류, 문항 수, 등록일과 문항 관리
-                </caption>
+              <table className="w-full min-w-[800px] table-fixed text-left text-sm">
+                <caption className="sr-only">문제집 제목, 분류, 문항 수, 등록일과 관리</caption>
                 <thead className="bg-gray-100 text-gray-700">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-medium">
@@ -231,7 +259,7 @@ export default function AdminProblemPage() {
                     <th scope="col" className="w-[116px] px-4 py-3 text-center font-medium">
                       등록일
                     </th>
-                    <th scope="col" className="w-[104px] px-4 py-3 text-center font-medium">
+                    <th scope="col" className="w-[160px] px-4 py-3 text-center font-medium">
                       관리
                     </th>
                   </tr>
@@ -266,19 +294,35 @@ export default function AdminProblemPage() {
                         </time>
                       </td>
                       <td className="px-4 py-4 text-center">
-                        <Button
-                          type="button"
-                          variant="outlineGray"
-                          size={28}
-                          paddingX={12}
-                          aria-label={`${problemSet.title} 문항 추가`}
-                          onClick={() => {
-                            setCreatedMessage('');
-                            setSelectedProblemSet(problemSet);
-                          }}
-                        >
-                          문항 추가
-                        </Button>
+                        <div className="flex items-center justify-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outlineGray"
+                            size={28}
+                            paddingX={12}
+                            aria-label={`${problemSet.title} 문항 추가`}
+                            onClick={() => {
+                              setStatusMessage('');
+                              setSelectedProblemSet(problemSet);
+                            }}
+                          >
+                            문항 추가
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outlineGray"
+                            size={28}
+                            paddingX={12}
+                            className="text-error"
+                            aria-label={`${problemSet.title} 삭제`}
+                            onClick={() => {
+                              setStatusMessage('');
+                              setDeleteTarget(problemSet);
+                            }}
+                          >
+                            삭제
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -1,5 +1,7 @@
 'use client';
 
+import type { Ref } from 'react';
+
 import MypageModalLayout from './MypageModalLayout';
 
 type ConfirmModalProps = {
@@ -12,6 +14,9 @@ type ConfirmModalProps = {
   onClose: () => void;
   onConfirm: () => void;
   disabled?: boolean;
+  closeDisabled?: boolean;
+  cancelText?: string;
+  dialogRef?: Ref<HTMLDivElement>;
   errorMessage?: string;
 };
 
@@ -25,6 +30,9 @@ export default function ConfirmModal({
   onClose,
   onConfirm,
   disabled,
+  closeDisabled,
+  cancelText,
+  dialogRef,
   errorMessage,
 }: ConfirmModalProps) {
   return (
@@ -37,9 +45,12 @@ export default function ConfirmModal({
       buttonClassName={buttonClassName}
       onConfirm={onConfirm}
       disabled={disabled}
+      closeDisabled={closeDisabled}
+      cancelText={cancelText}
+      dialogRef={dialogRef}
       errorMessage={errorMessage}
     >
-      <p className="text-[12px] font-medium whitespace-pre-line">{description}</p>
+      <p className="text-[12px] font-medium wrap-anywhere whitespace-pre-line">{description}</p>
     </MypageModalLayout>
   );
 }

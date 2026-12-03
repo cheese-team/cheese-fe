@@ -175,6 +175,14 @@ export function createProblemSet(input: CreateProblemSetInput) {
   });
 }
 
+/** 관리자 권한으로 선택한 문제집을 삭제한다. */
+export function deleteProblemSet({ problemSetId }: { problemSetId: string }) {
+  return apiClient<{ success: boolean }>(
+    `/backend-api/problem-sets/${encodeURIComponent(problemSetId)}`,
+    { method: 'DELETE' },
+  );
+}
+
 /** 관리자 권한으로 문제집에 하나 이상의 문항을 등록한다. */
 export function createProblemQuestions({
   problemSetId,
