@@ -36,6 +36,27 @@ export type ApiCreatedProblemSet = CreateProblemSetInput & {
   questionCount: number;
 };
 
+export type CreateProblemQuestionInput = {
+  order: number;
+  title: string;
+  type: 'multipleChoice' | 'shortAnswer';
+  gradingMode: ApiProblemGradingMode;
+  question: string;
+  description?: string;
+  hint?: string;
+  explanation?: string;
+  correctAnswer?: string;
+  choices?: { content: string; isCorrect: boolean }[];
+};
+
+export type NewProblemQuestion = Omit<CreateProblemQuestionInput, 'order'>;
+
+export type ApiCreatedProblemQuestions = {
+  problemSetId: string;
+  createdCount: number;
+  questionIds: string[];
+};
+
 export type ApiProblemQuestionSummary = {
   id: string;
   order: number;
@@ -152,6 +173,23 @@ export function createProblemSet(input: CreateProblemSetInput) {
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+/** 관리자 권한으로 문제집에 하나 이상의 문항을 등록한다. */
+export function createProblemQuestions({
+  problemSetId,
+  questions,
+}: {
+  problemSetId: string;
+  questions: CreateProblemQuestionInput[];
+}) {
+  return apiClient<ApiCreatedProblemQuestions>(
+    `/backend-api/problem-sets/${encodeURIComponent(problemSetId)}/questions/bulk`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ questions }),
+    },
+  );
 }
 
 export function getProblemSetDetail({ problemSetId, signal }: ProblemSetRequest) {

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import { ApiError } from '@/api/client';
+import type { ApiProblemSetSummary } from '@/api/problem.api';
 import CommunityListState from '@/app/(app)/community/_components/CommunityListState';
 import {
   PROBLEM_MAIN_CATEGORY_TABS,
@@ -20,6 +21,7 @@ import { useCurrentUser } from '@/queries/auth/useCurrentUser';
 
 import MypageListFilterBar from '../../_components/MypageListFilterBar';
 import CreateProblemSetModal from './_components/CreateProblemSetModal';
+import AddProblemQuestionsModal from './_components/AddProblemQuestionsModal';
 
 const SORT_OPTIONS = PROBLEM_SORT_OPTIONS.filter((option) => option.value !== 'progressDate');
 const EMPTY_SEARCH_HISTORIES: readonly string[] = [];
@@ -33,6 +35,7 @@ function getCategoryLabel(category: string) {
 
 export default function AdminProblemPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [selectedProblemSet, setSelectedProblemSet] = useState<ApiProblemSetSummary | null>(null);
   const [createdMessage, setCreatedMessage] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [sort, setSort] = useState<(typeof SORT_OPTIONS)[number]['value']>('latest');
@@ -156,6 +159,18 @@ export default function AdminProblemPage() {
           }}
         />
       )}
+      {selectedProblemSet && isAdmin && currentUser.data && (
+        <AddProblemQuestionsModal
+          key={`${currentUser.data.account.userId}-${selectedProblemSet.id}`}
+          userId={currentUser.data.account.userId}
+          problemSet={selectedProblemSet}
+          onClose={() => setSelectedProblemSet(null)}
+          onAdded={(count) => {
+            setSelectedProblemSet(null);
+            setCreatedMessage(`${count}개 문항을 추가했습니다.`);
+          }}
+        />
+      )}
       <MypageListFilterBar
         sortOptions={SORT_OPTIONS}
         selectedSort={sort}
@@ -198,8 +213,10 @@ export default function AdminProblemPage() {
             />
           ) : (
             <div className="border-border overflow-x-auto rounded-[10px] border">
-              <table className="w-full min-w-[620px] table-fixed text-left text-sm">
-                <caption className="sr-only">문제집 제목, 분류, 문항 수와 등록일</caption>
+              <table className="w-full min-w-[740px] table-fixed text-left text-sm">
+                <caption className="sr-only">
+                  문제집 제목, 분류, 문항 수, 등록일과 문항 관리
+                </caption>
                 <thead className="bg-gray-100 text-gray-700">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-medium">
@@ -213,6 +230,9 @@ export default function AdminProblemPage() {
                     </th>
                     <th scope="col" className="w-[116px] px-4 py-3 text-center font-medium">
                       등록일
+                    </th>
+                    <th scope="col" className="w-[104px] px-4 py-3 text-center font-medium">
+                      관리
                     </th>
                   </tr>
                 </thead>
@@ -244,6 +264,21 @@ export default function AdminProblemPage() {
                         <time dateTime={problemSet.createdAt}>
                           {formatProblemDate(problemSet.createdAt)}
                         </time>
+                      </td>
+                      <td className="px-4 py-4 text-center">
+                        <Button
+                          type="button"
+                          variant="outlineGray"
+                          size={28}
+                          paddingX={12}
+                          aria-label={`${problemSet.title} 문항 추가`}
+                          onClick={() => {
+                            setCreatedMessage('');
+                            setSelectedProblemSet(problemSet);
+                          }}
+                        >
+                          문항 추가
+                        </Button>
                       </td>
                     </tr>
                   ))}
