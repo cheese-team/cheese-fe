@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { AriaAttributes, ReactNode } from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 
 import { dropdownContentStyle, dropdownOptionStyle } from '@/components/common/styles/dropdown';
@@ -17,6 +17,9 @@ export type SelectProps = {
   value: string;
   options: readonly Option[];
   disabled?: boolean;
+  required?: boolean;
+  'aria-invalid'?: AriaAttributes['aria-invalid'];
+  'aria-describedby'?: AriaAttributes['aria-describedby'];
   placeholder?: string;
   leadingIcon?: ReactNode;
   onChange: (value: string) => void;
@@ -32,6 +35,9 @@ export default function Select({
   value,
   options,
   disabled,
+  required,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
   placeholder = '선택',
   leadingIcon,
   onChange,
@@ -41,9 +47,17 @@ export default function Select({
   arrowIconClassName,
 }: SelectProps) {
   return (
-    <SelectPrimitive.Root name={name} value={value} onValueChange={onChange} disabled={disabled}>
+    <SelectPrimitive.Root
+      name={name}
+      value={value}
+      onValueChange={onChange}
+      disabled={disabled}
+      required={required}
+    >
       <SelectPrimitive.Trigger
         id={id}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         className={cn(
           'group flex h-[30px] w-full items-center justify-between pr-5 !font-medium',
           'border-b border-gray-400',

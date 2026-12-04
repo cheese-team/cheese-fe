@@ -229,12 +229,21 @@ export default function ProblemQuestionEditor({
                 label: `보기 ${choiceIndex + 1}`,
               }))}
               placeholder="정답 보기 선택"
+              required
               disabled={disabled}
+              aria-invalid={errors.correctChoiceId ? true : undefined}
+              aria-describedby={
+                errors.correctChoiceId ? `${prefix}-correctChoiceId-error` : undefined
+              }
               triggerClassName={SELECT_STYLE}
               onChange={(value) => onChange({ correctChoiceId: value })}
             />
             {errors.correctChoiceId && (
-              <p role="alert" className="text-text-error text-xs">
+              <p
+                id={`${prefix}-correctChoiceId-error`}
+                role="alert"
+                className="text-text-error text-xs"
+              >
                 {errors.correctChoiceId}
               </p>
             )}
