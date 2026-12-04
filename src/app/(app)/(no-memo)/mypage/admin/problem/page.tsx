@@ -189,11 +189,6 @@ export default function AdminProblemPage() {
           onClose={() => setDeleteTarget(null)}
           onDeleted={(alreadyDeleted) => {
             setDeleteTarget(null);
-            setCategory((previous) =>
-              problemSets.some((item) => item.id !== deleteTarget.id && item.category === previous)
-                ? previous
-                : null,
-            );
             setStatusMessage(
               alreadyDeleted
                 ? '이미 삭제된 문제집을 목록에서 정리했습니다.'
