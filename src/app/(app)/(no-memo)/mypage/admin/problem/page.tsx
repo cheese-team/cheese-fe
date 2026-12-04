@@ -174,6 +174,7 @@ export default function AdminProblemPage() {
           key={`${currentUser.data.account.userId}-${selectedProblemSet.id}`}
           userId={currentUser.data.account.userId}
           problemSet={selectedProblemSet}
+          fallbackFocusRef={listRef}
           onClose={() => setSelectedProblemSet(null)}
           onAdded={(count) => {
             setSelectedProblemSet(null);

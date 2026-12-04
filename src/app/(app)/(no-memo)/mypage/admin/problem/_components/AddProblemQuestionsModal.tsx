@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
 import { ApiError } from '@/api/client';
 import type { ApiProblemSetSummary } from '@/api/problem.api';
@@ -21,6 +21,7 @@ import ProblemQuestionEditor from './ProblemQuestionEditor';
 type AddProblemQuestionsModalProps = {
   userId: string;
   problemSet: Pick<ApiProblemSetSummary, 'id' | 'title'>;
+  fallbackFocusRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   onAdded: (count: number) => void;
 };
@@ -29,6 +30,7 @@ type AddProblemQuestionsModalProps = {
 export default function AddProblemQuestionsModal({
   userId,
   problemSet,
+  fallbackFocusRef,
   onClose,
   onAdded,
 }: AddProblemQuestionsModalProps) {
@@ -47,6 +49,7 @@ export default function AddProblemQuestionsModal({
   useEffect(() => {
     mountedRef.current = true;
     const trigger = document.activeElement;
+    const fallbackFocus = fallbackFocusRef.current;
     const frame = requestAnimationFrame(() =>
       document.getElementById(`${id}-question-1-title`)?.focus(),
     );
@@ -54,15 +57,13 @@ export default function AddProblemQuestionsModal({
       mountedRef.current = false;
       cancelAnimationFrame(frame);
       requestAnimationFrame(() => {
-        if (
-          trigger instanceof HTMLElement &&
-          trigger.isConnected &&
-          document.activeElement === document.body
-        )
-          trigger.focus({ preventScroll: true });
+        if (document.activeElement !== document.body) return;
+        const target =
+          trigger instanceof HTMLElement && trigger.isConnected ? trigger : fallbackFocus;
+        if (target?.isConnected) target.focus({ preventScroll: true });
       });
     };
-  }, [id]);
+  }, [id, fallbackFocusRef]);
 
   const handleClose = () => {
     if (!submittingRef.current) onClose();
