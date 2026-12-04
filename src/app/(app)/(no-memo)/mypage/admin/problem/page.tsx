@@ -37,7 +37,7 @@ function getCategoryLabel(category: string) {
 export default function AdminProblemPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedProblemSet, setSelectedProblemSet] = useState<ApiProblemSetSummary | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<ApiProblemSetSummary | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const listRef = useRef<HTMLElement>(null);
   const [category, setCategory] = useState<string | null>(null);
@@ -54,6 +54,7 @@ export default function AdminProblemPage() {
   const error = currentUser.error ?? list.error;
 
   const problemSets = list.data ?? [];
+  const deleteTarget = problemSets.find((problemSet) => problemSet.id === deleteTargetId);
   const categories = [...new Set(problemSets.map((problemSet) => problemSet.category))];
   const effectiveCategory = category !== null && categories.includes(category) ? category : null;
   const categoryTabs = [
@@ -180,15 +181,16 @@ export default function AdminProblemPage() {
           }}
         />
       )}
-      {deleteTarget && isAdmin && currentUser.data && (
+      {deleteTargetId && isAdmin && currentUser.data && (
         <DeleteProblemSetConfirm
-          key={`${currentUser.data.account.userId}-${deleteTarget.id}`}
+          key={`${currentUser.data.account.userId}-${deleteTargetId}`}
           userId={currentUser.data.account.userId}
+          problemSetId={deleteTargetId}
           problemSet={deleteTarget}
           fallbackFocusRef={listRef}
-          onClose={() => setDeleteTarget(null)}
+          onClose={() => setDeleteTargetId(null)}
           onDeleted={(alreadyDeleted) => {
-            setDeleteTarget(null);
+            setDeleteTargetId(null);
             setStatusMessage(
               alreadyDeleted
                 ? '이미 삭제된 문제집을 목록에서 정리했습니다.'
@@ -313,7 +315,7 @@ export default function AdminProblemPage() {
                             aria-label={`${problemSet.title} 삭제`}
                             onClick={() => {
                               setStatusMessage('');
-                              setDeleteTarget(problemSet);
+                              setDeleteTargetId(problemSet.id);
                             }}
                           >
                             삭제

@@ -10,7 +10,8 @@ import ConfirmModal from '../../../_components/Modal/ConfirmModal';
 
 type DeleteProblemSetConfirmProps = {
   userId: string;
-  problemSet: Pick<ApiProblemSetSummary, 'id' | 'title' | 'totalQuestionCount'>;
+  problemSetId: string;
+  problemSet: Pick<ApiProblemSetSummary, 'title' | 'totalQuestionCount'> | undefined;
   fallbackFocusRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   onDeleted: (alreadyDeleted: boolean) => void;
@@ -19,6 +20,7 @@ type DeleteProblemSetConfirmProps = {
 /** 기존 확인 모달에서 삭제 대상을 안내하고 확정한 문제집만 삭제한다. */
 export default function DeleteProblemSetConfirm({
   userId,
+  problemSetId,
   problemSet,
   fallbackFocusRef,
   onClose,
@@ -30,6 +32,7 @@ export default function DeleteProblemSetConfirm({
   const [isDeleting, setIsDeleting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const { mutateAsync: deleteProblemSet } = useDeleteAdminProblemSet();
+  const isTargetMissing = !problemSet;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -73,18 +76,35 @@ export default function DeleteProblemSetConfirm({
     };
   }, [fallbackFocusRef]);
 
+  useEffect(() => {
+    if (!isTargetMissing) return;
+
+    const frame = requestAnimationFrame(() => {
+      const dialog = dialogRef.current;
+      const activeElement = document.activeElement;
+      if (
+        dialog?.isConnected &&
+        (activeElement === document.body ||
+          (activeElement?.matches('button:disabled') && dialog.contains(activeElement)))
+      ) {
+        dialog.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isTargetMissing]);
+
   const handleClose = () => {
     if (!submittingRef.current) onClose();
   };
 
   const handleDelete = async () => {
-    if (submittingRef.current) return;
+    if (submittingRef.current || !problemSet) return;
     submittingRef.current = true;
     setIsDeleting(true);
     setErrorMessage('');
     dialogRef.current?.focus();
     try {
-      const result = await deleteProblemSet({ userId, problemSetId: problemSet.id });
+      const result = await deleteProblemSet({ userId, problemSetId });
       if (mountedRef.current) onDeleted(result.alreadyDeleted);
     } catch (error) {
       if (!mountedRef.current) return;
@@ -107,13 +127,19 @@ export default function DeleteProblemSetConfirm({
     <ConfirmModal
       isOpen
       title="문제집 삭제"
-      description={`“${problemSet.title}” 문제집을 삭제하시겠습니까?\n등록된 문항: ${problemSet.totalQuestionCount}개\n삭제하면 문제집 목록에서 사라집니다.`}
+      description={
+        problemSet
+          ? `“${problemSet.title}” 문제집을 삭제하시겠습니까?\n등록된 문항: ${problemSet.totalQuestionCount}개\n삭제하면 문제집 목록에서 사라집니다.`
+          : isDeleting
+            ? '문제집 삭제 결과를 확인하고 있습니다.'
+            : '선택한 문제집이 목록에서 사라졌습니다.\n확인창을 닫고 최신 목록을 확인해 주세요.'
+      }
       buttonText={isDeleting ? '삭제 중…' : '삭제'}
       buttonClassName="bg-error text-gray-50"
-      cancelText="취소"
+      cancelText={isTargetMissing ? '닫기' : '취소'}
       closeDisabled={isDeleting}
-      disabled={isDeleting}
-      errorMessage={errorMessage}
+      disabled={isDeleting || isTargetMissing}
+      errorMessage={isTargetMissing ? undefined : errorMessage}
       dialogRef={dialogRef}
       onClose={handleClose}
       onConfirm={() => void handleDelete()}
