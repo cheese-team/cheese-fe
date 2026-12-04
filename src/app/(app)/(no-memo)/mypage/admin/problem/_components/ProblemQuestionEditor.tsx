@@ -150,6 +150,7 @@ export default function ProblemQuestionEditor({
             id={`${prefix}-choices`}
             tabIndex={-1}
             className="flex min-w-0 flex-col gap-3"
+            aria-invalid={Boolean(errors.choices)}
             aria-describedby={errors.choices ? `${prefix}-choices-error` : undefined}
           >
             <legend className="mb-2 font-medium">
@@ -163,6 +164,8 @@ export default function ProblemQuestionEditor({
                   value={choice.content}
                   required
                   disabled={disabled}
+                  aria-invalid={Boolean(errors.choices)}
+                  aria-describedby={errors.choices ? `${prefix}-choices-error` : undefined}
                   placeholder={`보기 ${choiceIndex + 1}`}
                   className="h-10"
                   onChange={(event) =>
