@@ -168,19 +168,21 @@ export default function ProblemQuestionCard({
 
   return (
     <section className="bg-bg-white w-[960px] rounded-[15px] px-[40px] py-[40px]">
-      <div className="flex items-center gap-[12px] text-[16px] leading-[30px] font-medium">
-        <span className="text-secondary-700 tracking-normal">
+      <div className="flex items-start gap-[12px] text-[16px] leading-[30px] font-medium">
+        <span className="text-secondary-700 shrink-0 tracking-normal">
           문제 {String(question.no).padStart(2, '0')}.
         </span>
-        <span className="tracking-[-0.02em] text-gray-700">{question.title}</span>
+        <span className="min-w-0 tracking-[-0.02em] wrap-anywhere text-gray-700">
+          {question.title}
+        </span>
       </div>
 
-      <h1 className="mt-[40px] text-[20px] leading-[30px] font-bold tracking-[-0.04em] text-gray-950">
+      <h1 className="mt-[40px] text-[20px] leading-[30px] font-bold tracking-[-0.04em] wrap-anywhere whitespace-pre-wrap text-gray-950">
         {question.question}
       </h1>
 
       {question.description && (
-        <p className="mt-[12px] text-[16px] leading-[24px] whitespace-pre-wrap text-gray-700">
+        <p className="mt-[12px] text-[16px] leading-[24px] wrap-anywhere whitespace-pre-wrap text-gray-700">
           {question.description}
         </p>
       )}
@@ -220,7 +222,7 @@ export default function ProblemQuestionCard({
                   type="button"
                   disabled={isSubmitted || isBusy}
                   className={cn(
-                    'flex items-center gap-[12px] text-[20px] leading-[24px] font-medium tracking-normal',
+                    'flex max-w-full items-start gap-[12px] text-left text-[20px] leading-[24px] font-medium tracking-normal',
                     isSelected ? selectedTextClassName : 'text-gray-900',
                   )}
                   onClick={() => {
@@ -229,13 +231,13 @@ export default function ProblemQuestionCard({
                 >
                   <span
                     className={cn(
-                      'flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 text-[15px] leading-[20px] font-medium',
+                      'flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border-2 text-[15px] leading-[20px] font-medium',
                       isSelected ? selectedCircleClassName : 'border-gray-500 text-gray-600',
                     )}
                   >
                     {index + 1}
                   </span>
-                  <span>{choice.label}</span>
+                  <span className="min-w-0 wrap-anywhere">{choice.label}</span>
                 </button>
               </li>
             );
@@ -249,13 +251,13 @@ export default function ProblemQuestionCard({
           {correctAnswerLabel && (
             <p className="mt-[18px] flex items-center gap-[10px] font-medium tracking-normal text-gray-900">
               <span className="text-[20px] leading-[24px]">정답 :</span>
-              <span className="flex min-h-[24px] items-center text-[18px] leading-[24px]">
+              <span className="flex min-h-[24px] items-center text-[18px] leading-[24px] wrap-anywhere whitespace-pre-wrap">
                 {correctAnswerLabel}
               </span>
             </p>
           )}
           {question.explanation && (
-            <p className="mt-[12px] text-[18px] leading-[24px] font-medium tracking-normal text-gray-900">
+            <p className="mt-[12px] text-[18px] leading-[24px] font-medium tracking-normal wrap-anywhere whitespace-pre-wrap text-gray-900">
               {question.explanation}
             </p>
           )}
@@ -270,7 +272,7 @@ export default function ProblemQuestionCard({
                 작성한 답안을 직접 채점해 주세요.
               </p>
               {question.explanation && (
-                <p className="mt-[12px] text-[16px] leading-[24px] font-medium text-gray-700">
+                <p className="mt-[12px] text-[16px] leading-[24px] font-medium wrap-anywhere whitespace-pre-wrap text-gray-700">
                   해설 : {question.explanation}
                 </p>
               )}
@@ -314,7 +316,9 @@ export default function ProblemQuestionCard({
           {correctAnswerLabel && (
             <p className="mt-[18px] flex items-center gap-[10px] font-medium tracking-normal text-gray-900">
               <span className="text-[20px] leading-[24px]">정답 :</span>
-              <span className="text-[18px] leading-[24px]">{correctAnswerLabel}</span>
+              <span className="text-[18px] leading-[24px] wrap-anywhere whitespace-pre-wrap">
+                {correctAnswerLabel}
+              </span>
             </p>
           )}
         </div>
@@ -325,7 +329,7 @@ export default function ProblemQuestionCard({
           <p className="text-[16px] leading-[24px] font-medium tracking-[-0.04em] text-gray-900">
             Hint 1.
           </p>
-          <p className="mt-[8px] text-[18px] leading-[24px] font-medium tracking-normal text-gray-700">
+          <p className="mt-[8px] text-[18px] leading-[24px] font-medium tracking-normal wrap-anywhere whitespace-pre-wrap text-gray-700">
             {question.hint}
           </p>
         </div>

@@ -23,6 +23,40 @@ export type ApiProblemSetSummary = {
   createdAt: string;
 };
 
+export type CreateProblemSetInput = {
+  title: string;
+  category: string;
+  subCategory: string;
+  description?: string;
+  thumbnailFileId?: string;
+};
+
+export type ApiCreatedProblemSet = CreateProblemSetInput & {
+  id: string;
+  questionCount: number;
+};
+
+export type CreateProblemQuestionInput = {
+  order: number;
+  title: string;
+  type: 'multipleChoice' | 'shortAnswer';
+  gradingMode: ApiProblemGradingMode;
+  question: string;
+  description?: string;
+  hint?: string;
+  explanation?: string;
+  correctAnswer?: string;
+  choices?: { content: string; isCorrect: boolean }[];
+};
+
+export type NewProblemQuestion = Omit<CreateProblemQuestionInput, 'order'>;
+
+export type ApiCreatedProblemQuestions = {
+  problemSetId: string;
+  createdCount: number;
+  questionIds: string[];
+};
+
 export type ApiProblemQuestionSummary = {
   id: string;
   order: number;
@@ -131,6 +165,39 @@ export function getProblemSets({ signal }: ProblemRequest = {}) {
     signal,
     cache: 'no-store',
   });
+}
+
+/** 관리자 권한으로 문제집의 기본 정보를 등록한다. */
+export function createProblemSet(input: CreateProblemSetInput) {
+  return apiClient<ApiCreatedProblemSet>('/backend-api/problem-sets', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/** 관리자 권한으로 선택한 문제집을 삭제한다. */
+export function deleteProblemSet({ problemSetId }: { problemSetId: string }) {
+  return apiClient<{ success: boolean }>(
+    `/backend-api/problem-sets/${encodeURIComponent(problemSetId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+/** 관리자 권한으로 문제집에 하나 이상의 문항을 등록한다. */
+export function createProblemQuestions({
+  problemSetId,
+  questions,
+}: {
+  problemSetId: string;
+  questions: CreateProblemQuestionInput[];
+}) {
+  return apiClient<ApiCreatedProblemQuestions>(
+    `/backend-api/problem-sets/${encodeURIComponent(problemSetId)}/questions/bulk`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ questions }),
+    },
+  );
 }
 
 export function getProblemSetDetail({ problemSetId, signal }: ProblemSetRequest) {
