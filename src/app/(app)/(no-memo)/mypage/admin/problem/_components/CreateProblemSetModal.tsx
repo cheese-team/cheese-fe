@@ -341,6 +341,7 @@ export default function CreateProblemSetModal({
                     setThumbnail(null);
                     setErrors((previous) => ({ ...previous, thumbnail: undefined }));
                     uploadedThumbnail.current = null;
+                    document.getElementById(`${id}-thumbnail`)?.focus({ preventScroll: true });
                   }}
                   className="shrink-0 p-1 text-gray-600"
                 >
