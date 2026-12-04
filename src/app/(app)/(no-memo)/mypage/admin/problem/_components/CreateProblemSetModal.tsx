@@ -43,6 +43,7 @@ export default function CreateProblemSetModal({
   const titleRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
+  const mountedRef = useRef(false);
   const uploadedThumbnail = useRef<{ file: File; id: string } | null>(null);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<ProblemMainCategory | ''>('');
@@ -61,9 +62,11 @@ export default function CreateProblemSetModal({
       : (PROBLEM_SUB_CATEGORY_TABS[category || 'all'] ?? []).filter(({ value }) => value !== 'all');
 
   useEffect(() => {
+    mountedRef.current = true;
     const trigger = document.activeElement;
     const frame = requestAnimationFrame(() => titleRef.current?.focus());
     return () => {
+      mountedRef.current = false;
       cancelAnimationFrame(frame);
       requestAnimationFrame(() => {
         if (
@@ -122,8 +125,9 @@ export default function CreateProblemSetModal({
             : {}),
         },
       });
-      onCreated();
+      if (mountedRef.current) onCreated();
     } catch (error) {
+      if (!mountedRef.current) return;
       setSubmitError(
         error instanceof ApiError && error.status === 401
           ? '로그인이 만료되었습니다. 다시 로그인한 후 등록해 주세요.'
@@ -135,7 +139,7 @@ export default function CreateProblemSetModal({
       );
     } finally {
       submittingRef.current = false;
-      setIsSubmitting(false);
+      if (mountedRef.current) setIsSubmitting(false);
     }
   };
 
