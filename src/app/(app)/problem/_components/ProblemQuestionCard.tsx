@@ -220,7 +220,7 @@ export default function ProblemQuestionCard({
                   type="button"
                   disabled={isSubmitted || isBusy}
                   className={cn(
-                    'flex items-center gap-[12px] text-[20px] leading-[24px] font-medium tracking-normal',
+                    'flex max-w-full items-start gap-[12px] text-left text-[20px] leading-[24px] font-medium tracking-normal',
                     isSelected ? selectedTextClassName : 'text-gray-900',
                   )}
                   onClick={() => {
@@ -229,13 +229,13 @@ export default function ProblemQuestionCard({
                 >
                   <span
                     className={cn(
-                      'flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 text-[15px] leading-[20px] font-medium',
+                      'flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full border-2 text-[15px] leading-[20px] font-medium',
                       isSelected ? selectedCircleClassName : 'border-gray-500 text-gray-600',
                     )}
                   >
                     {index + 1}
                   </span>
-                  <span>{choice.label}</span>
+                  <span className="min-w-0 wrap-anywhere">{choice.label}</span>
                 </button>
               </li>
             );
