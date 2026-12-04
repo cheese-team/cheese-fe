@@ -65,19 +65,16 @@ export function validateQuestionDraft(draft: QuestionDraft): QuestionDraftErrors
   return errors;
 }
 
-/** 입력을 정리하고 다른 문제 유형의 숨겨진 답안 필드는 요청에서 제외한다. */
+/** 본문 원문을 보존하고 빈 선택 항목과 다른 문제 유형의 숨겨진 답안은 요청에서 제외한다. */
 export function toProblemQuestionInput(draft: QuestionDraft): NewProblemQuestion {
-  const description = draft.description.trim();
-  const hint = draft.hint.trim();
-  const explanation = draft.explanation.trim();
-  const correctAnswer = draft.correctAnswer.trim();
+  const { description, hint, explanation, correctAnswer } = draft;
 
   const common = {
     title: draft.title.trim(),
-    question: draft.question.trim(),
-    ...(description ? { description } : {}),
-    ...(hint ? { hint } : {}),
-    ...(explanation ? { explanation } : {}),
+    question: draft.question,
+    ...(description.trim() ? { description } : {}),
+    ...(hint.trim() ? { hint } : {}),
+    ...(explanation.trim() ? { explanation } : {}),
   };
 
   if (draft.type === 'multipleChoice') {
@@ -86,7 +83,7 @@ export function toProblemQuestionInput(draft: QuestionDraft): NewProblemQuestion
       type: 'multipleChoice',
       gradingMode: 'auto',
       choices: draft.choices.map(({ id, content }) => ({
-        content: content.trim(),
+        content,
         isCorrect: id === draft.correctChoiceId,
       })),
     };
@@ -96,6 +93,6 @@ export function toProblemQuestionInput(draft: QuestionDraft): NewProblemQuestion
     ...common,
     type: 'shortAnswer',
     gradingMode: draft.gradingMode,
-    ...(correctAnswer ? { correctAnswer } : {}),
+    ...(correctAnswer.trim() ? { correctAnswer } : {}),
   };
 }
