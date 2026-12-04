@@ -230,7 +230,10 @@ export default function CreateProblemSetModal({
               value={category}
               options={CATEGORY_OPTIONS}
               placeholder="분류 선택"
+              required
               disabled={isSubmitting}
+              aria-invalid={errors.category ? true : undefined}
+              aria-describedby={errors.category ? `${id}-category-error` : undefined}
               triggerClassName={SELECT_STYLE}
               onChange={(value) => {
                 const selected = CATEGORY_OPTIONS.find((option) => option.value === value);
@@ -245,7 +248,7 @@ export default function CreateProblemSetModal({
               }}
             />
             {errors.category && (
-              <p role="alert" className="text-text-error text-xs">
+              <p id={`${id}-category-error`} role="alert" className="text-text-error text-xs">
                 {errors.category}
               </p>
             )}
@@ -259,7 +262,10 @@ export default function CreateProblemSetModal({
               value={subCategory}
               options={subCategoryOptions}
               placeholder="세부 분류 선택"
+              required
               disabled={isSubmitting || !category}
+              aria-invalid={errors.subCategory ? true : undefined}
+              aria-describedby={errors.subCategory ? `${id}-subCategory-error` : undefined}
               triggerClassName={SELECT_STYLE}
               onChange={(value) => {
                 setSubCategory(value);
@@ -267,7 +273,7 @@ export default function CreateProblemSetModal({
               }}
             />
             {errors.subCategory && (
-              <p role="alert" className="text-text-error text-xs">
+              <p id={`${id}-subCategory-error`} role="alert" className="text-text-error text-xs">
                 {errors.subCategory}
               </p>
             )}
