@@ -168,11 +168,13 @@ export default function ProblemQuestionCard({
 
   return (
     <section className="bg-bg-white w-[960px] rounded-[15px] px-[40px] py-[40px]">
-      <div className="flex items-center gap-[12px] text-[16px] leading-[30px] font-medium">
-        <span className="text-secondary-700 tracking-normal">
+      <div className="flex items-start gap-[12px] text-[16px] leading-[30px] font-medium">
+        <span className="text-secondary-700 shrink-0 tracking-normal">
           문제 {String(question.no).padStart(2, '0')}.
         </span>
-        <span className="tracking-[-0.02em] text-gray-700">{question.title}</span>
+        <span className="min-w-0 tracking-[-0.02em] wrap-anywhere text-gray-700">
+          {question.title}
+        </span>
       </div>
 
       <h1 className="mt-[40px] text-[20px] leading-[30px] font-bold tracking-[-0.04em] wrap-anywhere whitespace-pre-wrap text-gray-950">
