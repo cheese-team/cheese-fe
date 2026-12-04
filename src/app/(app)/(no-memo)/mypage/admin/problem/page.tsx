@@ -55,6 +55,7 @@ export default function AdminProblemPage() {
 
   const problemSets = list.data ?? [];
   const categories = [...new Set(problemSets.map((problemSet) => problemSet.category))];
+  const effectiveCategory = category !== null && categories.includes(category) ? category : null;
   const categoryTabs = [
     { label: '전체', value: '' },
     ...categories.map((value) => ({ label: getCategoryLabel(value), value })),
@@ -63,7 +64,7 @@ export default function AdminProblemPage() {
   const filteredProblemSets = problemSets
     .filter(
       (problemSet) =>
-        (category === null || problemSet.category === category) &&
+        (effectiveCategory === null || problemSet.category === effectiveCategory) &&
         [problemSet.title, getCategoryLabel(problemSet.category), problemSet.subCategory].some(
           (value) => value.toLowerCase().includes(normalizedKeyword),
         ),
@@ -131,7 +132,7 @@ export default function AdminProblemPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <CategoryTabs
           items={categoryTabs}
-          activeValue={category ?? ''}
+          activeValue={effectiveCategory ?? ''}
           onChange={(value) => setCategory(value || null)}
           size="sm"
           className="flex-wrap"
