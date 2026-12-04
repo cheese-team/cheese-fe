@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
 
 import AppSidebar from '@/components/layout/sidebar/AppSidebar';
+import AppScrollToTopButton from './_components/AppScrollToTopButton';
 
 import { getCachedMeFromServer } from '@/api/auth.api';
 import { ApiError } from '@/api/client';
@@ -44,7 +45,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               {children}
             </main>
 
-            <MemoFloatingWidget />
+            <div className="group/floating contents">
+              <AppScrollToTopButton />
+              <MemoFloatingWidget />
+            </div>
           </div>
         </CalendarStoreProvider>
       </MemoStoreProvider>

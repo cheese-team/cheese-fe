@@ -395,7 +395,10 @@ export function MemoFloatingWidget() {
   return (
     <>
       {open ? (
-        <aside className="fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] w-[450px] flex-col rounded-[20px] border border-gray-300 bg-white p-[20px]">
+        <aside
+          data-memo-widget="open"
+          className="fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] w-[450px] flex-col rounded-[20px] border border-gray-300 bg-white p-[20px]"
+        >
           <header className="mb-[18px] flex h-[28px] shrink-0 items-center">
             <Link
               href="/memo"
@@ -494,6 +497,7 @@ export function MemoFloatingWidget() {
         <button
           type="button"
           aria-label="메모 위젯 열기"
+          data-memo-widget="closed"
           onClick={() => setOpen(true)}
           className="hover:border-secondary-700 hover:text-secondary-700 fixed right-[36px] bottom-[36px] z-40 flex h-[70px] w-[70px] items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-colors"
         >
