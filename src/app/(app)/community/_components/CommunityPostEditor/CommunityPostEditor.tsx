@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 
 import Image from '@tiptap/extension-image';
 import Link from '@tiptap/extension-link';
+import HardBreak from '@tiptap/extension-hard-break';
 import TextAlign from '@tiptap/extension-text-align';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import Underline from '@tiptap/extension-underline';
@@ -18,6 +19,17 @@ import { useUploadFile } from '@/queries/files/useUploadFile';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+
+// 줄바꿈 동작을 통일하기 위해 Shift + Enter를 일반 Enter로 처리한다.
+// 기존 게시글 및 붙여넣기 콘텐츠의 HardBreak 노드는 유지한다.
+const CustomHardBreak = HardBreak.extend({
+  addKeyboardShortcuts() {
+    return {
+      'Shift-Enter': () => this.editor.commands.enter(),
+      'Mod-Enter': () => this.editor.commands.enter(),
+    };
+  },
+});
 
 type CommunityPostEditorProps = {
   value: string;
@@ -36,8 +48,15 @@ export default function CommunityPostEditor({
   const { mutateAsync: uploadImage } = useUploadFile();
 
   const editor = useEditor({
+    enableInputRules: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        hardBreak: false,
+        bulletList: false,
+        orderedList: false,
+        listItem: false,
+      }),
+      CustomHardBreak,
       Underline,
       TextStyle,
       Color,
