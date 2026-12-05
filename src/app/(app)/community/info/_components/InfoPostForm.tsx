@@ -270,7 +270,13 @@ export default function InfoPostForm({ mode, initialValues }: InfoPostFormProps)
                       type="button"
                       aria-label={`${file.name} 삭제`}
                       disabled={isSubmitting}
-                      onClick={() => removeFile(index)}
+                      onClick={() => {
+                        removeFile(index);
+
+                        if (mode === 'edit') {
+                          setIsExistingFileRemoved(true);
+                        }
+                      }}
                       className="text-gray-600 hover:text-gray-800"
                     >
                       <CloseIcon className="h-3 w-3" aria-hidden="true" />
