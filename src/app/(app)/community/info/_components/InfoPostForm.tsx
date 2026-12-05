@@ -16,7 +16,6 @@ import { ApiError } from '@/api/client';
 import { useCurrentUser } from '@/queries/auth/useCurrentUser';
 import { useCreateInfoPost } from '@/queries/community/useCreateInfoPost';
 import { useUpdateInfoPost } from '@/queries/community/useUpdateInfoPost';
-import { useUploadFile } from '@/queries/files/useUploadFile';
 import { useUploadDocument } from '@/queries/files/useUploadDocument';
 
 import { INFO_POST_LIMITS, INFO_SORT_OPTIONS } from '../../_constants/community';
@@ -29,8 +28,6 @@ import type { CreateInfoPostRequest } from '@/api/community.api';
 
 const INFO_CATEGORY_OPTIONS = INFO_SORT_OPTIONS.filter((option) => option.value !== 'all');
 
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
 
 type FormErrors = Partial<Record<'title' | 'category', string>>;
@@ -51,10 +48,9 @@ export default function InfoPostForm({ mode, initialValues }: InfoPostFormProps)
   const { data: user } = useCurrentUser();
   const { mutateAsync: createInfoPost, isPending: isCreatePending } = useCreateInfoPost();
   const { mutateAsync: updateInfoPost, isPending: isUpdatePending } = useUpdateInfoPost();
-  const { mutateAsync: uploadFile, isPending: isUploadPending } = useUploadFile();
   const { mutateAsync: uploadDocument, isPending: isDocumentUploadPending } = useUploadDocument();
-  const isSubmitting =
-    isCreatePending || isUpdatePending || isUploadPending || isDocumentUploadPending;
+
+  const isSubmitting = isCreatePending || isUpdatePending || isDocumentUploadPending;
 
   const [category, setCategory] = useState<CreateInfoPostRequest['category'] | ''>(
     initialValues?.category ?? '',
@@ -80,23 +76,14 @@ export default function InfoPostForm({ mode, initialValues }: InfoPostFormProps)
     if (!file) return;
 
     const isDocument = /\.(pdf|docx)$/i.test(file.name);
-    const isImage = file.type
-      ? ALLOWED_IMAGE_TYPES.includes(file.type)
-      : /\.(jpe?g|png|gif|webp)$/i.test(file.name);
 
-    if (!isDocument && !isImage) {
-      alert('JPG, PNG, GIF, WEBP, PDF, DOCX 파일만 첨부할 수 있습니다.');
+    if (!isDocument) {
+      alert('PDF, DOCX 파일만 첨부할 수 있습니다.');
       event.target.value = '';
       return;
     }
 
-    if (isImage && file.size > MAX_IMAGE_SIZE) {
-      alert('이미지 파일 크기는 최대 5MB까지 가능합니다.');
-      event.target.value = '';
-      return;
-    }
-
-    if (isDocument && file.size > MAX_DOCUMENT_SIZE) {
+    if (file.size > MAX_DOCUMENT_SIZE) {
       alert('문서 파일 크기는 최대 10MB까지 가능합니다.');
       event.target.value = '';
       return;
@@ -105,10 +92,9 @@ export default function InfoPostForm({ mode, initialValues }: InfoPostFormProps)
     addFiles(event);
   };
 
-  const uploadAttachment = (file: File) =>
-    /\.(pdf|docx)$/i.test(file.name)
-      ? uploadDocument({ file, purpose: 'infoAttachment' })
-      : uploadFile({ file });
+  // 현재 백엔드 API는 infoAttachment 용도로 PDF, DOCX만 지원함
+  // 추후 백엔드에서 이미지 첨부를 지원할 경우 허용 형식 및 업로드 로직 확장 가능
+  const uploadAttachment = (file: File) => uploadDocument({ file, purpose: 'infoAttachment' });
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>, content: string) => {
     event.preventDefault();
@@ -294,7 +280,7 @@ export default function InfoPostForm({ mode, initialValues }: InfoPostFormProps)
             <input
               ref={fileInputRef}
               type="file"
-              accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.docx"
+              accept=".pdf,.docx"
               disabled={isSubmitting}
               className="hidden"
               onChange={handleFileChange}
@@ -312,10 +298,7 @@ export default function InfoPostForm({ mode, initialValues }: InfoPostFormProps)
               <UploadIcon className="w-3" aria-hidden="true" />
               업로드
             </Button>
-            <p className="text-xs">
-              이미지 최대 5MB(jpg, png, gif, webp) / 문서 최대 10MB(pdf, docx) 파일을 첨부할 수
-              있습니다.
-            </p>
+            <p className="text-xs">PDF, DOCX 파일 첨부 가능 (최대 10MB)</p>
           </div>
 
           <FormField
