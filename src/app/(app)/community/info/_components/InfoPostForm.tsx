@@ -18,6 +18,8 @@ import { useCreateInfoPost } from '@/queries/community/useCreateInfoPost';
 import { useUpdateInfoPost } from '@/queries/community/useUpdateInfoPost';
 import { useUploadDocument } from '@/queries/files/useUploadDocument';
 
+import { decodeFileName } from '@/lib/decodeFileName';
+
 import { INFO_POST_LIMITS, INFO_SORT_OPTIONS } from '../../_constants/community';
 
 import UploadIcon from '@/assets/icons/common/upload.svg';
@@ -236,7 +238,7 @@ export default function InfoPostForm({ mode, initialValues }: InfoPostFormProps)
                     rel="noopener noreferrer"
                     className="text-success max-w-[280px] truncate text-left underline"
                   >
-                    {initialValues.attachmentFileName || '기존 첨부파일'}
+                    {decodeFileName(initialValues.attachmentFileName || '기존 첨부파일')}
                   </a>
 
                   <button
