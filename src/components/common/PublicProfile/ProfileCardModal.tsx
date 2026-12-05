@@ -63,7 +63,7 @@ export default function ProfileCardModal({
         aria-label={`${name} 님의 프로필`}
         tabIndex={-1}
         // width = 100vw - sidebar (260px) - modal horizontal margins (298px)
-        className="bg-bg-2 flex max-h-[min(901px,calc(100dvh-2.5rem))] w-[calc(100vw-558px)] max-w-[1362px] min-w-[720px] flex-col overflow-hidden rounded-[10px] p-2"
+        className="bg-bg-2 flex max-h-[calc(100dvh-2.5rem)] w-[calc(100vw-558px)] max-w-[1362px] min-w-[720px] flex-col overflow-hidden rounded-[10px] p-2"
       >
         <header className="flex shrink-0 items-center justify-between px-8 pt-11 pb-6">
           <div className="h-[61px]">
