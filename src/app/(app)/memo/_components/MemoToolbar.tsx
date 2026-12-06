@@ -236,7 +236,7 @@ function MemoSearchBox({
   return (
     <div
       ref={rootRef}
-      className="relative order-last w-full max-w-[500px] min-w-0 @min-[640px]:order-none @min-[640px]:flex-1"
+      className="relative order-last w-full max-w-[500px] min-w-[240px] @min-[640px]:order-none @min-[640px]:flex-1"
     >
       <div
         className={cn(

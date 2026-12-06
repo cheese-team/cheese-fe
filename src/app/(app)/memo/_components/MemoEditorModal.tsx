@@ -111,7 +111,7 @@ function MemoEditorModalContent({
   const hasChanges =
     hasTitleChanges ||
     hasContentChanges ||
-    (color ?? 'gray') !== (initialValues.color ?? 'gray') ||
+    color !== initialValues.color ||
     pinned !== initialValues.pinned ||
     imageSrc !== initialValues.imageSrc ||
     Boolean(imageFile);

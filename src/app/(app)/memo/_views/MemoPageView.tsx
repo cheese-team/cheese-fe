@@ -242,7 +242,7 @@ export function MemoPageView() {
   }, [filteredMemos.length, hasMoreMemos]);
 
   return (
-    <main className="relative flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+    <main className="relative flex h-dvh min-h-0 min-w-[320px] flex-col overflow-hidden bg-white">
       {errorMessage ? (
         <div
           role="alert"
@@ -292,7 +292,7 @@ export function MemoPageView() {
           </section>
         ) : (
           <>
-            <section className="mx-auto grid w-full max-w-[1328px] grid-cols-[repeat(auto-fill,240px)] justify-center gap-x-8 gap-y-5">
+            <section className="mx-auto grid w-full max-w-[1328px] min-w-[240px] grid-cols-[repeat(auto-fill,240px)] justify-center gap-x-8 gap-y-5">
               {visibleMemos.map((memo) => (
                 <MemoCard
                   key={memo.id}
