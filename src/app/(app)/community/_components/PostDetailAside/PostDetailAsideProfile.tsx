@@ -7,6 +7,8 @@ import ProfileImage from '@/components/common/ProfileImage';
 
 import { PublicProfileCardModal } from '@/components/common/PublicProfile';
 
+import { maskEmail } from '@/lib/maskEmail';
+
 import type { CommunityAuthor } from '@/types/community/community';
 
 type PostDetailAsideProfileProps = {
@@ -29,7 +31,7 @@ export default function PostDetailAsideProfile({ author }: PostDetailAsideProfil
 
         <div className="flex flex-col gap-1 text-center leading-[30px]">
           <span className="text-[20px] font-bold break-words">{author.displayName}</span>
-          <span className="break-all">{author.email}</span>
+          <span className="break-all">{maskEmail(author.email)}</span>
         </div>
       </div>
 
