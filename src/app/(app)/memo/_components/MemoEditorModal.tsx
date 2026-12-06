@@ -1,7 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+
+import ConfirmModal from '@/app/(app)/(no-memo)/mypage/_components/Modal/ConfirmModal';
 
 import ArrowIcon from '@/assets/icons/common/arrow.svg';
 import CreateIcon from '@/assets/icons/common/create.svg';
@@ -79,6 +81,9 @@ function MemoEditorModalContent({
   onDelete,
 }: MemoEditorModalContentProps) {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const closeConfirmRef = useRef<HTMLDivElement>(null);
+  const closeTriggerRef = useRef<HTMLElement | null>(null);
 
   const [initialValues] = useState(() => ({
     title: memo?.title ?? '',
@@ -97,21 +102,87 @@ function MemoEditorModalContent({
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [imageErrorMessage, setImageErrorMessage] = useState<string | null>(null);
   const [isDeleteWarningVisible, setIsDeleteWarningVisible] = useState(false);
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const hasTitleChanges = memo
+    ? (title.trim() || '제목') !== (initialValues.title.trim() || '제목')
+    : title.trim() !== initialValues.title.trim();
   const hasChanges =
-    (title.trim() || '제목') !== (initialValues.title.trim() || '제목') ||
+    hasTitleChanges ||
     hasContentChanges ||
     (color ?? 'gray') !== (initialValues.color ?? 'gray') ||
     pinned !== initialValues.pinned ||
     imageSrc !== initialValues.imageSrc ||
     Boolean(imageFile);
-  const isSaveDisabled = isSubmitting || Boolean(imageErrorMessage) || Boolean(memo && !hasChanges);
+  const isSaveDisabled =
+    isSubmitting ||
+    isCloseConfirmOpen ||
+    Boolean(imageErrorMessage) ||
+    Boolean(memo && !hasChanges);
+
+  useEffect(() => {
+    if (!isCloseConfirmOpen) return;
+
+    const dialog = closeConfirmRef.current;
+    const trigger = closeTriggerRef.current;
+    const fallback = closeButtonRef.current;
+    const frame = requestAnimationFrame(() => dialog?.focus({ preventScroll: true }));
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialog) return;
+
+      const controls = dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      const activeElement = document.activeElement;
+      if (!first || !last) {
+        event.preventDefault();
+        dialog.focus();
+      } else if (
+        event.shiftKey &&
+        (activeElement === first || activeElement === dialog || !dialog.contains(activeElement))
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (activeElement === last || !dialog.contains(activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', handleKeyDown);
+      requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        const target = trigger?.isConnected ? trigger : fallback;
+        if (target?.isConnected) target.focus({ preventScroll: true });
+      });
+    };
+  }, [isCloseConfirmOpen]);
+
+  const handleRequestClose = () => {
+    if (isSubmitting || isCloseConfirmOpen) return;
+
+    if (!hasChanges) {
+      onClose();
+      return;
+    }
+
+    const activeElement = document.activeElement;
+    closeTriggerRef.current =
+      activeElement instanceof HTMLElement && activeElement !== document.body
+        ? activeElement
+        : null;
+    setIsCloseConfirmOpen(true);
+  };
 
   const handleBackdropMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget || isSubmitting) return;
+    if (event.target !== event.currentTarget) return;
 
-    onClose();
+    handleRequestClose();
   };
 
   const openImagePicker = () => {
@@ -215,12 +286,16 @@ function MemoEditorModalContent({
       className="absolute inset-0 z-50 flex items-start justify-center bg-transparent pt-[150px]"
       onMouseDown={handleBackdropMouseDown}
     >
-      <section className="flex h-[780px] w-[990px] flex-col overflow-hidden rounded-[8px] border border-gray-300 bg-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
+      <section
+        inert={isCloseConfirmOpen}
+        className="flex h-[780px] w-[990px] flex-col overflow-hidden rounded-[8px] border border-gray-300 bg-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]"
+      >
         <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-gray-300 bg-gray-100 px-[24px]">
           <div className="flex items-center gap-[8px]">
             <button
+              ref={closeButtonRef}
               type="button"
-              onClick={onClose}
+              onClick={handleRequestClose}
               disabled={isSubmitting}
               aria-label="닫기"
               className="flex h-[30px] w-[30px] items-center justify-center text-gray-700"
@@ -324,6 +399,18 @@ function MemoEditorModalContent({
           {imageSrc ? <MemoImagePreview src={imageSrc} /> : <PhotoPlaceholder />}
         </MemoRichEditor>
       </section>
+
+      <ConfirmModal
+        isOpen={isCloseConfirmOpen}
+        title="메모를 닫으시겠어요?"
+        description={'저장하지 않은 변경 사항이 있습니다.\n닫으면 변경 내용이 사라집니다.'}
+        cancelText="계속 작성하기"
+        buttonText="저장하지 않고 닫기"
+        dialogRef={closeConfirmRef}
+        closeDisabled={isSubmitting}
+        onClose={() => setIsCloseConfirmOpen(false)}
+        onConfirm={onClose}
+      />
 
       {requestErrorMessage || imageErrorMessage || isDeleteWarningVisible ? (
         <div
