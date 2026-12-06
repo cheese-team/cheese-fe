@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { AriaAttributes, ReactNode } from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 
 import { dropdownContentStyle, dropdownOptionStyle } from '@/components/common/styles/dropdown';
@@ -12,9 +12,14 @@ import ArrowIcon from '@/assets/icons/common/arrow.svg';
 import type { Option } from '@/types/option';
 
 export type SelectProps = {
+  id?: string;
   name?: string;
   value: string;
   options: readonly Option[];
+  disabled?: boolean;
+  required?: boolean;
+  'aria-invalid'?: AriaAttributes['aria-invalid'];
+  'aria-describedby'?: AriaAttributes['aria-describedby'];
   placeholder?: string;
   leadingIcon?: ReactNode;
   onChange: (value: string) => void;
@@ -25,9 +30,14 @@ export type SelectProps = {
 };
 
 export default function Select({
+  id,
   name,
   value,
   options,
+  disabled,
+  required,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
   placeholder = '선택',
   leadingIcon,
   onChange,
@@ -37,10 +47,19 @@ export default function Select({
   arrowIconClassName,
 }: SelectProps) {
   return (
-    <SelectPrimitive.Root name={name} value={value} onValueChange={onChange}>
+    <SelectPrimitive.Root
+      name={name}
+      value={value}
+      onValueChange={onChange}
+      disabled={disabled}
+      required={required}
+    >
       <SelectPrimitive.Trigger
+        id={id}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         className={cn(
-          'group flex h-[30px] w-full items-center justify-between pr-5 font-medium',
+          'group flex h-[30px] w-full items-center justify-between pr-5 !font-medium',
           'border-b border-gray-400',
           'data-[placeholder]:text-gray-500',
           'data-[state=open]:border-secondary-600',
@@ -59,7 +78,7 @@ export default function Select({
         <SelectPrimitive.Icon asChild>
           <ArrowIcon
             className={cn(
-              'h-[10px] rotate-[-90deg] text-gray-500 transition-transform',
+              'mr-2 h-[20px] w-3 rotate-[-90deg] text-gray-500 transition-transform',
               'group-data-[state=open]:rotate-90',
               arrowIconClassName,
             )}

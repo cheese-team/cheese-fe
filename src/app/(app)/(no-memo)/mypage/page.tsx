@@ -1,155 +1,144 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-
+import { useQueryClient } from '@tanstack/react-query';
 import ProfileImage from '@/components/common/ProfileImage';
 import { Button } from '@/components/common/Button';
-import CategoryTabs, { type CategoryTabItem } from '@/components/common/CategoryTabs';
+import { Chip } from '@/components/common/Chip';
 
 import PersonalProfiles from './_components/Profiles/PersonalProfiles';
 import CompanyProfiles from './_components/Profiles/CompanyProfiles';
 import AccountSettings from './_components/Profiles/AccountSettings';
 import MypageModalRenderer from './_components/Modal/MypageModalRenderer';
 import { useMypageModal } from './_components/Modal/useMypageModal';
-import ConfirmModal from './_components/Modal/ConfirmModal';
 
-import { CompanyIcon, PersonalIcon } from '@/assets/icons/settings';
+import { useMypage } from '@/queries/mypage/useMypage';
+import { mypageQueryKeys } from '@/queries/mypage/mypageQueryKeys';
+import { useUpdatePersonalProfile } from '@/queries/mypage/useUpdatePersonalProfile';
+import { useUpdateCompanyProfile } from '@/queries/mypage/useUpdateCompanyProfile';
+import { useUpdateAccountSettings } from '@/queries/mypage/useUpdateAccountSettings';
+import { useUpdateContactEmail } from '@/queries/mypage/useUpdateContactEmail';
+import { useUploadFile } from '@/queries/files/useUploadFile';
 
-import type { ContactSettings, ProfileDocument, ProfileType } from '@/types/profile';
+import DeleteIcon from '@/assets/icons/common/close.svg';
+
+import type { ContactSettings, Mypage, ProfileDocument } from '@/types/profile';
 import type { MypageItemField, MypageItemSection } from './_components/Modal/types';
 
-import { mockMypage } from '@/mocks/profile/userProfiles';
-
-const PROFILE_SWITCH_OPTIONS: CategoryTabItem<ProfileType>[] = [
-  {
-    label: '개인 프로필',
-    value: 'personal',
-    icon: PersonalIcon,
-  },
-  {
-    label: '기업 프로필',
-    value: 'company',
-    icon: CompanyIcon,
-  },
-];
-
 export default function MyPage() {
-  const [mypage, setMypage] = useState(mockMypage);
-  const [activeProfileType, setActiveProfileType] = useState<ProfileType>(
-    mockMypage.activeProfileType,
-  );
-  const [pendingProfileType, setPendingProfileType] = useState<ProfileType | null>(null);
+  const queryClient = useQueryClient();
+  const { data: mypage, isPending: isMypagePending, isError: isMypageError } = useMypage();
 
-  const previewImageUrlsRef = useRef<Record<ProfileType, string | null>>({
-    personal: null,
-    company: null,
-  });
+  const { mutateAsync: updatePersonalProfile, isPending: isPersonalProfilePending } =
+    useUpdatePersonalProfile();
+  const { mutateAsync: updateCompanyProfile, isPending: isCompanyProfilePending } =
+    useUpdateCompanyProfile();
+  const { mutateAsync: updateAccountSettings, isPending: isAccountSettingsPending } =
+    useUpdateAccountSettings();
+  const { mutateAsync: updateContactEmail, isPending: isContactEmailPending } =
+    useUpdateContactEmail();
+  const { mutateAsync: uploadFile, isPending: isUploadFilePending } = useUploadFile();
 
   const { editingItem, openModal, closeModal } = useMypageModal();
 
-  useEffect(() => {
-    return () => {
-      Object.values(previewImageUrlsRef.current).forEach((url) => {
-        if (url) {
-          URL.revokeObjectURL(url);
+  if (isMypagePending) {
+    return <div>로딩 중...</div>;
+  }
+
+  if (isMypageError || !mypage) {
+    return <div>마이페이지 정보를 불러오지 못했습니다.</div>;
+  }
+
+  const profileHeader =
+    mypage.profileType === 'personal'
+      ? {
+          imageUrl: mypage.profile.profileImageUrl,
+          name: mypage.profile.nickname,
+          subText: mypage.profile.interestedJob,
         }
-      });
-
-      previewImageUrlsRef.current = {
-        personal: null,
-        company: null,
-      };
-    };
-  }, []);
-
-  const isPersonalProfile = activeProfileType === 'personal';
-  const nextProfileLabel = PROFILE_SWITCH_OPTIONS.find(
-    (option) => option.value === pendingProfileType,
-  )?.label;
-
-  const profileHeader = isPersonalProfile
-    ? {
-        imageUrl: mypage.personalProfile.profileImageUrl,
-        name: mypage.personalProfile.nickname,
-        subText: mypage.personalProfile.interestedJob,
-      }
-    : {
-        imageUrl: mypage.companyProfile.profileImageUrl,
-        name: mypage.companyProfile.companyName,
-        subText: mypage.companyProfile.companyType,
-      };
-
-  const handleChangeProfileType = (value: ProfileType) => {
-    if (value === activeProfileType) return;
-
-    setPendingProfileType(value);
-  };
-
-  const handleConfirmProfileChange = () => {
-    if (!pendingProfileType) return;
-
-    // TODO:
-    // - 프로필 전환 API 호출
-    // - activeProfileType 전역 상태 업데이트
-    // - 사이드바 및 전체 서비스 프로필 동기화
-    setActiveProfileType(pendingProfileType);
-    setPendingProfileType(null);
-  };
-
-  const handleCancelProfileChange = () => {
-    setPendingProfileType(null);
-  };
-
-  const handleProfileImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-
-    if (!file) return;
-
-    const previousUrl = previewImageUrlsRef.current[activeProfileType];
-
-    if (previousUrl) {
-      URL.revokeObjectURL(previousUrl);
-    }
-
-    const imageUrl = URL.createObjectURL(file);
-    previewImageUrlsRef.current[activeProfileType] = imageUrl;
-
-    setMypage((prev) => {
-      if (activeProfileType === 'personal') {
-        return {
-          ...prev,
-          personalProfile: {
-            ...prev.personalProfile,
-            profileImageUrl: imageUrl,
-          },
+      : {
+          imageUrl: mypage.profile.profileImageUrl,
+          name: mypage.profile.companyName,
+          subText: mypage.profile.companyType,
         };
-      }
 
-      return {
-        ...prev,
-        companyProfile: {
-          ...prev.companyProfile,
-          profileImageUrl: imageUrl,
+  const isMypageMutating =
+    isPersonalProfilePending ||
+    isCompanyProfilePending ||
+    isAccountSettingsPending ||
+    isContactEmailPending ||
+    isUploadFilePending;
+
+  const updateProfileImage = async (profileImageUrl: string) => {
+    if (mypage.profileType === 'personal') {
+      await updatePersonalProfile({
+        data: {
+          nickname: mypage.profile.nickname,
+          profileImageUrl,
+          interestedJob: mypage.profile.interestedJob,
+          coverLetter: mypage.profile.coverLetter,
+          additionalDocument: mypage.profile.additionalDocument,
+          skills: mypage.profile.skills,
+          interests: mypage.profile.interests,
+          contactMethod: mypage.profile.contactMethod,
+          contactUrl: mypage.profile.contactUrl,
         },
-      };
-    });
+      });
+    } else {
+      await updateCompanyProfile({
+        data: {
+          companyName: mypage.profile.companyName,
+          profileImageUrl,
+          representativeName: mypage.profile.representativeName,
+          companyType: mypage.profile.companyType,
+          resumeTemplate: mypage.profile.resumeTemplate,
+          industryType: mypage.profile.industryType,
+          employeeCount: mypage.profile.employeeCount,
+          foundedAt: mypage.profile.foundedAt,
+          contactMethod: mypage.profile.contactMethod,
+          contactUrl: mypage.profile.contactUrl,
+        },
+      });
+    }
   };
 
-  // TODO 1:
-  // - 이미지 업로드 API 연동
-  // - React Query(또는 전역 상태)와 연동하여 사이드바 프로필 이미지까지 함께 갱신
-  // TODO 2:
-  // - employeeCount는 number input으로 분리하여 빈 값 처리 및 숫자 입력 보장
-  // - foundedAt은 date input으로 분리하여 날짜 형식 보장
-  const handleSaveMypageItem = (
+  const handleProfileImageChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+
+    if (!file || isMypageMutating) return;
+
+    try {
+      const uploadedFile = await uploadFile({ file });
+
+      await updateProfileImage(uploadedFile.url);
+    } catch (error) {
+      console.error('Failed to upload profile image:', error);
+      alert('프로필 이미지 변경에 실패했습니다. 다시 시도해 주세요.');
+    } finally {
+      input.value = '';
+    }
+  };
+
+  const handleProfileImageDelete = async () => {
+    if (isMypageMutating || !mypage.profile.profileImageUrl) return;
+
+    try {
+      await updateProfileImage('');
+    } catch (error) {
+      console.error('Failed to delete profile image:', error);
+      alert('프로필 이미지 삭제에 실패했습니다. 다시 시도해 주세요.');
+    }
+  };
+
+  const handleSaveMypageItem = async (
     section: MypageItemSection,
     field: MypageItemField,
     value: string | ProfileDocument | ContactSettings,
   ) => {
-    if (section === 'accountAction') return;
+    if (isMypageMutating || section === 'accountAction') return;
 
-    setMypage((prev) => {
-      if (section === 'personalProfile') {
+    try {
+      if (section === 'personalProfile' && mypage.profileType === 'personal') {
         let nextValue: unknown = value;
 
         if ((field === 'skills' || field === 'interests') && typeof value === 'string') {
@@ -159,18 +148,26 @@ export default function MyPage() {
             .filter(Boolean);
         }
 
-        const personalField = field as keyof typeof prev.personalProfile;
-
-        return {
-          ...prev,
-          personalProfile: {
-            ...prev.personalProfile,
-            [personalField]: nextValue,
-          },
+        const personalProfileData = {
+          nickname: mypage.profile.nickname,
+          profileImageUrl: mypage.profile.profileImageUrl,
+          interestedJob: mypage.profile.interestedJob,
+          coverLetter: mypage.profile.coverLetter,
+          additionalDocument: mypage.profile.additionalDocument,
+          skills: mypage.profile.skills,
+          interests: mypage.profile.interests,
+          contactMethod: mypage.profile.contactMethod,
+          contactUrl: mypage.profile.contactUrl,
         };
+
+        await updatePersonalProfile({
+          data: { ...personalProfileData, [field]: nextValue },
+        });
+
+        closeModal();
       }
 
-      if (section === 'companyProfile') {
+      if (section === 'companyProfile' && mypage.profileType === 'company') {
         let nextValue: unknown = value;
 
         if (field === 'industryType' && typeof value === 'string') {
@@ -181,47 +178,100 @@ export default function MyPage() {
         }
 
         if (field === 'employeeCount' && typeof value === 'string') {
-          nextValue = Number(value.replace(/[^0-9]/g, ''));
+          const employeeCount = value.trim() === '' ? 0 : Number(value);
+
+          if (!Number.isInteger(employeeCount) || employeeCount < 0) return;
+
+          nextValue = employeeCount;
         }
 
-        const companyField = field as keyof typeof prev.companyProfile;
-
-        return {
-          ...prev,
-          companyProfile: {
-            ...prev.companyProfile,
-            [companyField]: nextValue,
-          },
+        const companyProfileData = {
+          companyName: mypage.profile.companyName,
+          profileImageUrl: mypage.profile.profileImageUrl,
+          representativeName: mypage.profile.representativeName,
+          companyType: mypage.profile.companyType,
+          resumeTemplate: mypage.profile.resumeTemplate,
+          industryType: mypage.profile.industryType,
+          employeeCount: mypage.profile.employeeCount,
+          foundedAt: mypage.profile.foundedAt,
+          contactMethod: mypage.profile.contactMethod,
+          contactUrl: mypage.profile.contactUrl,
         };
+
+        await updateCompanyProfile({
+          data: { ...companyProfileData, [field]: nextValue },
+        });
+
+        closeModal();
       }
 
       if (section === 'accountSettings') {
-        if (field === 'contactMethod' && typeof value === 'object' && 'contactMethod' in value) {
-          return {
-            ...prev,
-            accountSettings: {
-              ...prev.accountSettings,
-              contactMethod: value.contactMethod,
-              contactUrl: value.contactUrl,
-            },
-          };
+        const currentSettings =
+          queryClient.getQueryData<Mypage>(mypageQueryKeys.user())?.accountSettings ??
+          mypage.accountSettings;
+        const contactSettings =
+          field === 'contactMethod' && typeof value === 'object' && 'contactMethod' in value
+            ? value
+            : undefined;
+        const nextEmail =
+          contactSettings?.contactMethod === 'email'
+            ? contactSettings.contactEmail?.trim()
+            : undefined;
+        const hasEmailChanged =
+          nextEmail !== undefined && nextEmail !== currentSettings.contactEmail.trim();
+        const accountSettingsData = {
+          contactMethod: currentSettings.contactMethod,
+          contactUrl: currentSettings.contactUrl,
+          passwordUpdatedAt: currentSettings.passwordUpdatedAt,
+          address: currentSettings.address,
+        };
+
+        const nextAccountSettingsData = contactSettings
+          ? {
+              ...accountSettingsData,
+              contactMethod: contactSettings.contactMethod,
+              contactUrl: contactSettings.contactUrl,
+            }
+          : {
+              ...accountSettingsData,
+              [field]: value,
+            };
+
+        const hasSettingsChanged =
+          nextAccountSettingsData.contactMethod !== currentSettings.contactMethod ||
+          (nextAccountSettingsData.contactUrl ?? '').trim() !==
+            (currentSettings.contactUrl ?? '').trim() ||
+          nextAccountSettingsData.address !== currentSettings.address ||
+          nextAccountSettingsData.passwordUpdatedAt !== currentSettings.passwordUpdatedAt;
+
+        if (hasEmailChanged && nextEmail !== undefined) {
+          try {
+            await updateContactEmail({ contactEmail: nextEmail });
+          } catch {
+            alert('연락용 이메일 변경에 실패했습니다. 다시 시도해 주세요.');
+            return;
+          }
         }
 
-        const accountField = field as keyof typeof prev.accountSettings;
+        if (hasSettingsChanged) {
+          try {
+            await updateAccountSettings({ data: nextAccountSettingsData });
+          } catch {
+            alert(
+              hasEmailChanged
+                ? '연락용 이메일은 변경되었지만 계정 설정 저장에 실패했습니다. 다시 저장해 주세요.'
+                : '계정 설정 변경에 실패했습니다. 다시 시도해 주세요.',
+            );
+            return;
+          }
+        }
 
-        return {
-          ...prev,
-          accountSettings: {
-            ...prev.accountSettings,
-            [accountField]: value,
-          },
-        };
+        closeModal();
       }
-
-      return prev;
-    });
-
-    closeModal();
+    } catch (error) {
+      console.error('Failed to update profile:', error);
+      alert('프로필 변경에 실패했습니다. 다시 시도해 주세요.');
+    }
   };
 
   return (
@@ -229,10 +279,34 @@ export default function MyPage() {
       <div className="flex flex-col gap-8">
         <div className="flex items-center justify-between px-3">
           <div className="flex items-center gap-3">
-            <ProfileImage src={profileHeader.imageUrl} />
+            <div className="relative">
+              <ProfileImage src={profileHeader.imageUrl} />
+
+              {profileHeader.imageUrl && (
+                <button
+                  type="button"
+                  onClick={handleProfileImageDelete}
+                  disabled={isMypageMutating}
+                  aria-label="프로필 이미지 삭제"
+                  className="absolute -top-0.5 -right-0.5 flex size-4.5 items-center justify-center rounded-full bg-gray-800 text-white disabled:opacity-50"
+                >
+                  <DeleteIcon className="size-2" />
+                </button>
+              )}
+            </div>
 
             <div className="flex flex-col text-gray-700">
-              <span className="text-[20px] font-bold">{profileHeader.name}</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[20px] leading-[30px] font-bold">{profileHeader.name}</span>
+
+                <Chip
+                  size="sm"
+                  variant={mypage.profileType === 'personal' ? 'profilePersonal' : 'profileCompany'}
+                >
+                  {mypage.profileType === 'personal' ? '개인' : '기업'}
+                </Chip>
+              </div>
+              <span className="text-[14px]">{mypage.loginEmail}</span>
               <span className="text-[14px]">{profileHeader.subText}</span>
             </div>
           </div>
@@ -245,6 +319,7 @@ export default function MyPage() {
             <input
               type="file"
               accept="image/*"
+              disabled={isMypageMutating}
               className="sr-only"
               onChange={handleProfileImageChange}
             />
@@ -254,37 +329,26 @@ export default function MyPage() {
         <div className="flex flex-col gap-5">
           <h2 className="text-[20px] font-medium text-gray-700">프로필 설정</h2>
 
-          <CategoryTabs
-            items={PROFILE_SWITCH_OPTIONS}
-            activeValue={activeProfileType}
-            onChange={handleChangeProfileType}
-            size="sm"
-          />
-
-          {isPersonalProfile ? (
-            <PersonalProfiles profile={mypage.personalProfile} onOpenModal={openModal} />
+          {mypage.profileType === 'personal' ? (
+            <PersonalProfiles profile={mypage.profile} onOpenModal={openModal} />
           ) : (
-            <CompanyProfiles profile={mypage.companyProfile} onOpenModal={openModal} />
+            <CompanyProfiles profile={mypage.profile} onOpenModal={openModal} />
           )}
 
           <AccountSettings profile={mypage.accountSettings} onOpenModal={openModal} />
 
           <MypageModalRenderer
-            editingItem={editingItem}
+            editingItem={
+              editingItem?.section === 'accountSettings' && editingItem.field === 'contactMethod'
+                ? { ...editingItem, contactEmail: mypage.accountSettings.contactEmail }
+                : editingItem
+            }
             onClose={closeModal}
             onSave={handleSaveMypageItem}
+            isPending={isMypageMutating}
           />
         </div>
       </div>
-
-      <ConfirmModal
-        isOpen={pendingProfileType !== null}
-        onClose={handleCancelProfileChange}
-        onConfirm={handleConfirmProfileChange}
-        title="프로필을 전환하시겠습니까?"
-        description={`전환 후 ${nextProfileLabel}로 서비스가 이용됩니다.`}
-        buttonText="전환하기"
-      />
     </>
   );
 }

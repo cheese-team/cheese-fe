@@ -6,28 +6,41 @@ import { useRouter } from 'next/navigation';
 import { Input, InputActionButton } from '@/components/common/Input';
 import { Button } from '@/components/common/Button';
 
+import PasswordInput from '../../_components/PasswordInput';
+import AuthConfirmModal from '../../_components/AuthConfirmModal';
 import TermsModal from './_components/TermsModal';
 import EmailVerifyModal from '../_components/EmailVerifyModal';
-import AuthConfirmModal from '../_components/AuthConfirmModal';
 
-import { validateNickname, validatePassword, validatePasswordConfirmation } from '@/lib/validation';
-import { AUTH_MESSAGE } from '@/constants/auth';
+import { useSignup } from '@/queries/auth/useSignup';
+import { useCheckNickname } from '@/queries/auth/useCheckNickname';
+
+import { validateCompanyName, validateNickname } from '@/lib/validation';
+import { validatePassword, validatePasswordConfirmation } from '../_lib/validation';
+import { AUTH_MESSAGE } from '../_constants/authMessage';
 
 import CheckIcon from '@/assets/icons/common/check.svg';
 import ChevronIcon from '@/assets/icons/common/chevron.svg';
 
+import type { SignupRequest } from '@/api/auth.api';
+import type { ProfileType } from '@/types/profile';
+
 type NicknameStatus = 'idle' | 'checking' | 'available' | 'duplicated';
 
 type SignupErrors = {
+  profileType?: string;
+  companyName?: string;
   nickname?: string;
   email?: string;
   password?: string;
   passwordConfirmation?: string;
+  submit?: string;
 };
 
 export default function SignupPage() {
   const router = useRouter();
 
+  const [profileType, setProfileType] = useState<ProfileType>();
+  const [companyName, setCompanyName] = useState('');
   const [nickname, setNickname] = useState('');
   const [nicknameStatus, setNicknameStatus] = useState<NicknameStatus>('idle');
   const [verifiedEmail, setVerifiedEmail] = useState('');
@@ -42,9 +55,15 @@ export default function SignupPage() {
   const [isDoneOpen, setIsDoneOpen] = useState(false);
 
   const nicknameRef = useRef<HTMLInputElement>(null);
+  const profileTypeRef = useRef<HTMLInputElement>(null);
+  const companyNameRef = useRef<HTMLInputElement>(null);
+  const nicknameRequestIdRef = useRef(0);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const passwordConfirmationRef = useRef<HTMLInputElement>(null);
+
+  const { mutateAsync: signup, isPending: isSignupPending } = useSignup();
+  const { mutateAsync: checkNickname } = useCheckNickname();
 
   const isPasswordMatched =
     Boolean(passwordConfirmation) &&
@@ -57,7 +76,24 @@ export default function SignupPage() {
   const openTerms = () => setIsTermsOpen(true);
   const closeTerms = () => setIsTermsOpen(false);
 
+  const handleProfileTypeChange = (value: ProfileType) => {
+    nicknameRequestIdRef.current += 1;
+
+    setProfileType(value);
+    setNickname('');
+    setCompanyName('');
+    setNicknameStatus('idle');
+
+    setSignupErrors((prev) => ({
+      ...prev,
+      profileType: undefined,
+      nickname: undefined,
+      companyName: undefined,
+    }));
+  };
+
   const handleNicknameChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    nicknameRequestIdRef.current += 1;
     setNickname(event.target.value);
     setNicknameStatus('idle');
 
@@ -96,7 +132,10 @@ export default function SignupPage() {
   };
 
   const handleCheckNickname = async () => {
-    const nicknameError = validateNickname(nickname);
+    if (profileType !== 'personal' || nicknameStatus === 'checking') return;
+
+    const normalizedNickname = nickname.trim();
+    const nicknameError = validateNickname(normalizedNickname);
 
     if (nicknameError) {
       setSignupErrors((prev) => ({
@@ -106,19 +145,23 @@ export default function SignupPage() {
       return;
     }
 
+    const requestId = ++nicknameRequestIdRef.current;
     setNicknameStatus('checking');
 
     try {
-      // TODO: 닉네임 중복 확인 API 호출
-      const isDuplicated = false; // 임시 확인코드
+      const checkNicknameResult = await checkNickname(normalizedNickname);
 
-      setNicknameStatus(isDuplicated ? 'duplicated' : 'available');
+      if (requestId !== nicknameRequestIdRef.current) return;
+
+      setNicknameStatus(checkNicknameResult.available ? 'available' : 'duplicated');
 
       setSignupErrors((prev) => ({
         ...prev,
-        nickname: isDuplicated ? AUTH_MESSAGE.NICKNAME.DUPLICATED : undefined,
+        nickname: checkNicknameResult.available ? undefined : AUTH_MESSAGE.NICKNAME.DUPLICATED,
       }));
     } catch {
+      if (requestId !== nicknameRequestIdRef.current) return;
+
       setNicknameStatus('idle');
 
       setSignupErrors((prev) => ({
@@ -151,12 +194,16 @@ export default function SignupPage() {
     router.push('/login');
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (isSignupPending || !termsAgreed) return;
+
     const nextErrors: SignupErrors = {
-      nickname: getNicknameError(),
-      email: verifiedEmail ? undefined : '이메일 인증을 완료해 주세요',
+      profileType: profileType ? undefined : '프로필 타입을 선택해 주세요',
+      nickname: profileType === 'personal' ? getNicknameError() : undefined,
+      companyName: profileType === 'company' ? validateCompanyName(companyName) : undefined,
+      email: verifiedEmail ? undefined : AUTH_MESSAGE.VERIFICATION.EMAIL_REQUIRED,
       password: validatePassword(password),
       passwordConfirmation: validatePasswordConfirmation(password, passwordConfirmation),
     };
@@ -166,8 +213,12 @@ export default function SignupPage() {
     const hasError = Object.values(nextErrors).some(Boolean);
 
     if (hasError) {
-      if (nextErrors.nickname) {
+      if (nextErrors.profileType) {
+        profileTypeRef.current?.focus();
+      } else if (nextErrors.nickname) {
         nicknameRef.current?.focus();
+      } else if (nextErrors.companyName) {
+        companyNameRef.current?.focus();
       } else if (nextErrors.email) {
         emailRef.current?.focus();
       } else if (nextErrors.password) {
@@ -179,8 +230,12 @@ export default function SignupPage() {
       return;
     }
 
-    const signupData = {
-      nickname: nickname.trim(),
+    if (!profileType) return;
+
+    const signupData: SignupRequest = {
+      ...(profileType === 'personal'
+        ? { profileType, nickname: nickname.trim() }
+        : { profileType, companyName: companyName.trim() }),
       email: verifiedEmail,
       password,
       passwordConfirmation,
@@ -188,11 +243,13 @@ export default function SignupPage() {
     };
 
     try {
-      // TODO: 회원가입 API 호출
-
+      await signup(signupData);
       setIsDoneOpen(true);
-    } catch (error) {
-      // 회원가입 실패 처리
+    } catch {
+      setSignupErrors((prev) => ({
+        ...prev,
+        submit: AUTH_MESSAGE.SIGNUP.FAILED,
+      }));
     }
   };
 
@@ -203,29 +260,88 @@ export default function SignupPage() {
 
         <form className="flex flex-col gap-10" onSubmit={handleSubmit}>
           <div className="flex flex-col gap-5">
-            <Input
-              ref={nicknameRef}
-              label="닉네임"
-              name="nickname"
-              type="text"
-              value={nickname}
-              onChange={handleNicknameChange}
-              placeholder="닉네임 입력"
-              errorMessage={signupErrors.nickname}
-              successMessage={
-                nicknameStatus === 'available' ? AUTH_MESSAGE.NICKNAME.AVAILABLE : undefined
-              }
-              rightAddon={
-                <InputActionButton
-                  onClick={handleCheckNickname}
-                  disabled={!nickname.trim() || nicknameStatus === 'checking'}
-                >
-                  중복확인
-                </InputActionButton>
-              }
-              className="h-10 px-2 font-medium tracking-normal"
-              showMessageSpace
-            />
+            <fieldset
+              disabled={isSignupPending}
+              aria-describedby="profile-type-description profile-type-error"
+              className="flex flex-col gap-2"
+            >
+              <legend className="mb-2 font-medium">
+                <span>프로필 타입</span>
+                <span className="text-text-muted ml-2 text-xs font-normal">
+                  회원가입 이후에는 프로필 타입을 변경할 수 없습니다
+                </span>
+              </legend>
+
+              <div className="flex gap-5">
+                {(
+                  [
+                    { value: 'personal', label: '개인 회원' },
+                    { value: 'company', label: '기업 회원' },
+                  ] as const
+                ).map((option) => (
+                  <label key={option.value} className="flex cursor-pointer items-center gap-2">
+                    <input
+                      ref={option.value === 'personal' ? profileTypeRef : undefined}
+                      type="radio"
+                      name="profileType"
+                      value={option.value}
+                      checked={profileType === option.value}
+                      onChange={() => handleProfileTypeChange(option.value)}
+                      className="border-primary-700 checked:border-secondary-600 checked:after:bg-secondary-600 grid h-4 w-4 appearance-none place-content-center rounded-full border after:h-2 after:w-2 after:scale-0 after:rounded-full checked:after:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2"
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+
+              <p id="profile-type-error" className="text-text-error text-xs">
+                {signupErrors.profileType}
+              </p>
+            </fieldset>
+            {profileType === 'personal' && (
+              <Input
+                ref={nicknameRef}
+                label="닉네임"
+                name="nickname"
+                type="text"
+                maxLength={10}
+                value={nickname}
+                onChange={handleNicknameChange}
+                placeholder="닉네임 입력 (2~10자)"
+                errorMessage={signupErrors.nickname}
+                successMessage={
+                  nicknameStatus === 'available' ? AUTH_MESSAGE.NICKNAME.AVAILABLE : undefined
+                }
+                rightAddon={
+                  <InputActionButton
+                    onClick={handleCheckNickname}
+                    disabled={!nickname.trim() || nicknameStatus === 'checking'}
+                  >
+                    중복확인
+                  </InputActionButton>
+                }
+                className="h-10 px-2 font-medium tracking-normal"
+                showMessageSpace
+              />
+            )}
+            {profileType === 'company' && (
+              <Input
+                ref={companyNameRef}
+                label="회사명"
+                name="companyName"
+                type="text"
+                maxLength={20}
+                value={companyName}
+                onChange={(event) => {
+                  setCompanyName(event.target.value);
+                  setSignupErrors((prev) => ({ ...prev, companyName: undefined }));
+                }}
+                placeholder="회사명 입력 (2~20자)"
+                errorMessage={signupErrors.companyName}
+                className="h-10 px-2 font-medium tracking-normal"
+                showMessageSpace
+              />
+            )}
             <Input
               ref={emailRef}
               readOnly
@@ -245,11 +361,10 @@ export default function SignupPage() {
               className="h-10 px-2 font-medium tracking-normal"
               showMessageSpace
             />
-            <Input
+            <PasswordInput
               ref={passwordRef}
               label="비밀번호"
               name="password"
-              type="password"
               value={password}
               onChange={handlePasswordChange}
               placeholder="비밀번호 입력"
@@ -257,11 +372,10 @@ export default function SignupPage() {
               className="h-10 px-2 font-medium tracking-normal"
               showMessageSpace
             />
-            <Input
+            <PasswordInput
               ref={passwordConfirmationRef}
               label="비밀번호 확인"
               name="passwordConfirmation"
-              type="password"
               value={passwordConfirmation}
               onChange={handlePasswordConfirmationChange}
               placeholder="비밀번호 재입력"
@@ -300,13 +414,27 @@ export default function SignupPage() {
             </div>
           </div>
 
-          <Button variant="light" type="submit" disabled={!termsAgreed} className="text-[16px]">
-            회원가입
-          </Button>
+          <div className="flex flex-col gap-5">
+            <Button
+              variant="light"
+              type="submit"
+              disabled={!termsAgreed || isSignupPending}
+              className="text-[16px]"
+            >
+              회원가입
+            </Button>
+
+            {signupErrors.submit && (
+              <p role="alert" className="text-text-error text-center text-xs">
+                {signupErrors.submit}
+              </p>
+            )}
+          </div>
         </form>
 
         <EmailVerifyModal
           title="아이디 (이메일) 입력"
+          purpose="signup"
           isOpen={isVerifyOpen}
           onClose={closeVerify}
           onNext={handleEmailVerified}

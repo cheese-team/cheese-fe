@@ -9,9 +9,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useCurrentUser } from '@/queries/auth/useCurrentUser';
 
 import type { ProblemAttempt, ProblemSolveStatus } from '../_types/problemSolving';
 import { formatProgressDate } from '../_utils/formatProgressDate';
+import { createEmptyProblemAttempt, resolveProblemAttempt } from '../_utils/resolveProblemAttempt';
 
 const MAX_SESSION_SECONDS = 60 * 60;
 
@@ -38,24 +40,18 @@ type ProblemSolvingSessionContextValue = {
   totalElapsedSeconds: number;
   attempts: Record<string, ProblemAttempt>;
   isHydrated: boolean;
-  startQuestion: (questionId: string, options?: { review?: boolean }) => void;
+  startQuestion: (
+    questionId: string,
+    options?: { review?: boolean; initialAttempt?: ProblemAttempt },
+  ) => void;
   saveDraft: (questionId: string, draft: AnswerDraft) => void;
   submitQuestion: (questionId: string, submission: AnswerSubmission) => void;
   gradeQuestion: (questionId: string, status: Exclude<ProblemSolveStatus, 'pending'>) => void;
-  retryQuestion: (questionId: string) => void;
   pauseSession: () => void;
   finishSession: () => void;
   resetSession: () => void;
+  resetQuestion: (questionId: string) => void;
 };
-
-const createEmptyAttempt = (): ProblemAttempt => ({
-  answer: '',
-  selectedChoiceId: '',
-  status: 'pending',
-  elapsedSeconds: 0,
-  submitted: false,
-  selfChecked: false,
-});
 
 const createInitialState = (): ProblemSolvingSessionState => ({
   totalElapsedSeconds: 0,
@@ -127,29 +123,51 @@ export function ProblemSolvingSessionProvider({
   problemSetId: string;
   children: ReactNode;
 }) {
-  const storageKey = `cheese:problem-session:${problemSetId}`;
+  const currentUserQuery = useCurrentUser();
+  const userId = currentUserQuery.data?.account.userId;
+  const storageKey = userId ? `cheese:problem-session:v2:${userId}:${problemSetId}` : undefined;
+
+  return (
+    <ProblemSolvingSession key={storageKey ?? 'anonymous'} storageKey={storageKey}>
+      {children}
+    </ProblemSolvingSession>
+  );
+}
+
+function ProblemSolvingSession({
+  storageKey,
+  children,
+}: {
+  storageKey?: string;
+  children: ReactNode;
+}) {
   const [state, setState] = useState<ProblemSolvingSessionState>(createInitialState);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
+    if (!storageKey) return;
     try {
       const storedValue = window.sessionStorage.getItem(storageKey);
       if (storedValue) {
         setState(sanitizeStoredState(JSON.parse(storedValue)));
       }
     } catch {
-      window.sessionStorage.removeItem(storageKey);
+      // 저장소를 사용할 수 없거나 데이터가 손상되면 메모리에서 풀이를 이어간다.
     } finally {
       setIsHydrated(true);
     }
   }, [storageKey]);
 
   useEffect(() => {
-    if (!isHydrated) {
+    if (!isHydrated || !storageKey) {
       return;
     }
 
-    window.sessionStorage.setItem(storageKey, JSON.stringify(state));
+    try {
+      window.sessionStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      // 저장소 사용 제한이 서버 답안 저장을 막지 않도록 한다.
+    }
   }, [isHydrated, state, storageKey]);
 
   useEffect(() => {
@@ -172,7 +190,7 @@ export function ProblemSolvingSessionProvider({
           ? {
               ...currentState.attempts,
               [activeQuestionId]: {
-                ...(currentState.attempts[activeQuestionId] ?? createEmptyAttempt()),
+                ...(currentState.attempts[activeQuestionId] ?? createEmptyProblemAttempt()),
                 elapsedSeconds: (currentState.attempts[activeQuestionId]?.elapsedSeconds ?? 0) + 1,
               },
             }
@@ -194,19 +212,36 @@ export function ProblemSolvingSessionProvider({
     };
   }, [state.isRunning]);
 
-  const startQuestion = useCallback((questionId: string, options?: { review?: boolean }) => {
-    setState((currentState) => {
-      const attempt = currentState.attempts[questionId] ?? createEmptyAttempt();
-      const shouldTrackQuestion = options?.review || !attempt.submitted;
+  const startQuestion = useCallback(
+    (questionId: string, options?: { review?: boolean; initialAttempt?: ProblemAttempt }) => {
+      setState((currentState) => {
+        const savedAttempt = currentState.attempts[questionId];
+        const attempt = resolveProblemAttempt({
+          serverAttempt: options?.initialAttempt,
+          sessionAttempt: savedAttempt,
+        });
+        const shouldTrackQuestion = !options?.review && !attempt.submitted;
+        const totalElapsedSeconds = Math.min(
+          MAX_SESSION_SECONDS,
+          Math.max(
+            0,
+            currentState.totalElapsedSeconds +
+              attempt.elapsedSeconds -
+              (savedAttempt?.elapsedSeconds ?? 0),
+          ),
+        );
 
-      return {
-        ...currentState,
-        attempts: { ...currentState.attempts, [questionId]: attempt },
-        activeQuestionId: shouldTrackQuestion ? questionId : null,
-        isRunning: currentState.totalElapsedSeconds < MAX_SESSION_SECONDS,
-      };
-    });
-  }, []);
+        return {
+          ...currentState,
+          totalElapsedSeconds,
+          attempts: { ...currentState.attempts, [questionId]: attempt },
+          activeQuestionId: shouldTrackQuestion ? questionId : null,
+          isRunning: shouldTrackQuestion && totalElapsedSeconds < MAX_SESSION_SECONDS,
+        };
+      });
+    },
+    [],
+  );
 
   const saveDraft = useCallback((questionId: string, draft: AnswerDraft) => {
     setState((currentState) => ({
@@ -214,7 +249,7 @@ export function ProblemSolvingSessionProvider({
       attempts: {
         ...currentState.attempts,
         [questionId]: {
-          ...(currentState.attempts[questionId] ?? createEmptyAttempt()),
+          ...(currentState.attempts[questionId] ?? createEmptyProblemAttempt()),
           ...draft,
         },
       },
@@ -227,7 +262,7 @@ export function ProblemSolvingSessionProvider({
       attempts: {
         ...currentState.attempts,
         [questionId]: {
-          ...(currentState.attempts[questionId] ?? createEmptyAttempt()),
+          ...(currentState.attempts[questionId] ?? createEmptyProblemAttempt()),
           ...submission,
           submitted: true,
           selfChecked: submission.status !== 'pending',
@@ -246,7 +281,7 @@ export function ProblemSolvingSessionProvider({
         attempts: {
           ...currentState.attempts,
           [questionId]: {
-            ...(currentState.attempts[questionId] ?? createEmptyAttempt()),
+            ...(currentState.attempts[questionId] ?? createEmptyProblemAttempt()),
             status,
             submitted: true,
             selfChecked: true,
@@ -257,15 +292,6 @@ export function ProblemSolvingSessionProvider({
     },
     [],
   );
-
-  const retryQuestion = useCallback((questionId: string) => {
-    setState((currentState) => ({
-      ...currentState,
-      attempts: { ...currentState.attempts, [questionId]: createEmptyAttempt() },
-      activeQuestionId: questionId,
-      isRunning: currentState.totalElapsedSeconds < MAX_SESSION_SECONDS,
-    }));
-  }, []);
 
   const pauseSession = useCallback(() => {
     setState((currentState) => ({ ...currentState, activeQuestionId: null, isRunning: false }));
@@ -283,6 +309,19 @@ export function ProblemSolvingSessionProvider({
     setState(createInitialState());
   }, []);
 
+  const resetQuestion = useCallback((questionId: string) => {
+    setState((currentState) => ({
+      ...currentState,
+      totalElapsedSeconds: Math.max(
+        0,
+        currentState.totalElapsedSeconds - (currentState.attempts[questionId]?.elapsedSeconds ?? 0),
+      ),
+      attempts: { ...currentState.attempts, [questionId]: createEmptyProblemAttempt() },
+      activeQuestionId: null,
+      isRunning: false,
+    }));
+  }, []);
+
   const value = useMemo<ProblemSolvingSessionContextValue>(
     () => ({
       totalElapsedSeconds: state.totalElapsedSeconds,
@@ -292,10 +331,10 @@ export function ProblemSolvingSessionProvider({
       saveDraft,
       submitQuestion,
       gradeQuestion,
-      retryQuestion,
       pauseSession,
       finishSession,
       resetSession,
+      resetQuestion,
     }),
     [
       finishSession,
@@ -303,7 +342,7 @@ export function ProblemSolvingSessionProvider({
       isHydrated,
       pauseSession,
       resetSession,
-      retryQuestion,
+      resetQuestion,
       saveDraft,
       startQuestion,
       state.attempts,

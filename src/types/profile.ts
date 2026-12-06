@@ -10,7 +10,6 @@ export type ProfileDocument = {
 };
 
 export type PersonalProfile = {
-  id: number;
   nickname: string;
   email: string;
   profileImageUrl?: string;
@@ -26,7 +25,6 @@ export type PersonalProfile = {
 };
 
 export type CompanyProfile = {
-  id: number;
   companyName: string;
   email: string;
   profileImageUrl?: string;
@@ -45,16 +43,19 @@ export type CompanyProfile = {
 export type AccountSettings = {
   contactMethod: ContactMethod;
   contactUrl?: string;
-  email: string;
+  contactEmail: string;
   passwordUpdatedAt: string;
   address: string;
 };
 
-export type ContactSettings = Pick<AccountSettings, 'contactMethod' | 'contactUrl'>;
+export type ContactSettings = Pick<AccountSettings, 'contactMethod' | 'contactUrl'> & {
+  contactEmail?: string;
+};
 
 export type Mypage = {
-  activeProfileType: ProfileType;
-  personalProfile: PersonalProfile;
-  companyProfile: CompanyProfile;
+  loginEmail: string;
   accountSettings: AccountSettings;
-};
+} & (
+  | { profileType: 'personal'; profile: PersonalProfile }
+  | { profileType: 'company'; profile: CompanyProfile }
+);

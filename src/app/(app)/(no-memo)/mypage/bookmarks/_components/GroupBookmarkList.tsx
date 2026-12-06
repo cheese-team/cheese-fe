@@ -1,25 +1,47 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
-import GroupPostCard from '@/components/community/groups';
+import GroupPostCard from '@/components/community/groups/GroupPostCard';
 
-import { useBookmarkedPosts } from '../hooks/useBookmarkedPosts';
+import CommunityListState from '@/app/(app)/community/_components/CommunityListState';
+
+import { useGroupBookmarks } from '@/queries/mypage/useGroupBookmarks';
+import { useToggleGroupPostLike } from '@/queries/community/useToggleGroupPostLike';
 
 import type { CommunitySort } from '@/app/(app)/community/_constants/community';
-import type { TogglePostLikeParams } from '@/types/community/community';
-
-import { groupPosts } from '@/mocks/posts';
 
 type GroupBookmarkListProps = {
   sort: CommunitySort;
   keyword: string;
 };
 
-// TODO:
-// Mutation 적용 시 관심글에서는 좋아요 해제 후에도
-// 현재 화면에서는 목록을 유지하고,
-// 재조회(새로고침/재진입) 시 목록에서 제외되도록 처리
 export default function GroupBookmarkList({ sort, keyword }: GroupBookmarkListProps) {
-  const { bookmarkedPosts: bookmarkedGroupPosts, toggleLike } = useBookmarkedPosts(groupPosts);
+  const {
+    data,
+    isPending,
+    isError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetching,
+    isFetchNextPageError,
+  } = useGroupBookmarks();
+  const { mutate: toggleLike, isPending: isLikePending } = useToggleGroupPostLike();
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const bookmarkedGroupPosts = useMemo(
+    () => data?.pages.flatMap((page) => page.items) ?? [],
+    [data],
+  );
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || !hasNextPage || isFetching || isFetchNextPageError) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void fetchNextPage();
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError, keyword, sort]);
 
   const filteredGroupPosts = useMemo(() => {
     const normalizedKeyword = keyword.trim().toLowerCase();
@@ -31,7 +53,7 @@ export default function GroupBookmarkList({ sort, keyword }: GroupBookmarkListPr
 
       return (
         post.title.toLowerCase().includes(normalizedKeyword) ||
-        post.author.nickname.toLowerCase().includes(normalizedKeyword) ||
+        post.author.displayName.toLowerCase().includes(normalizedKeyword) ||
         post.field.some((field) => field.toLowerCase().includes(normalizedKeyword)) ||
         post.skills.some((skill) => skill.toLowerCase().includes(normalizedKeyword))
       );
@@ -62,15 +84,49 @@ export default function GroupBookmarkList({ sort, keyword }: GroupBookmarkListPr
     });
   }, [bookmarkedGroupPosts, sort, keyword]);
 
-  const handleToggleLike = ({ postId }: TogglePostLikeParams) => {
-    toggleLike(postId);
-  };
+  if (isPending) return <CommunityListState type="loading" message="로딩 중..." />;
+
+  if (isError && !isFetchNextPageError) {
+    return (
+      <CommunityListState
+        type="error"
+        message="관심글을 불러오지 못했습니다."
+        onRetry={() => {
+          void refetch();
+        }}
+      />
+    );
+  }
 
   return (
-    <div className="grid w-full max-w-[930px] grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3">
-      {filteredGroupPosts?.map((post) => (
-        <GroupPostCard key={post.id} post={post} onToggleLike={handleToggleLike} />
-      ))}
-    </div>
+    <>
+      <div className="grid w-full max-w-[930px] grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3">
+        {filteredGroupPosts.map((groupPost) => (
+          <GroupPostCard
+            key={groupPost.id}
+            post={groupPost}
+            onToggleLike={toggleLike}
+            isLikePending={isLikePending}
+          />
+        ))}
+      </div>
+      {filteredGroupPosts.length === 0 && !hasNextPage && (
+        <CommunityListState
+          type="empty"
+          message={keyword.trim() ? '검색 결과가 없습니다.' : '관심 그룹모집이 없습니다.'}
+        />
+      )}
+      <div ref={loadMoreRef} className="h-px" />
+      {isFetching && hasNextPage && <CommunityListState type="loading" message="로딩 중..." />}
+      {isFetchNextPageError && (
+        <CommunityListState
+          type="error"
+          message="다음 관심글을 불러오지 못했습니다."
+          onRetry={() => {
+            void fetchNextPage();
+          }}
+        />
+      )}
+    </>
   );
 }

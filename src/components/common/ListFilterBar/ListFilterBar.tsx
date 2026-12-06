@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { Button } from '@/components/common/Button';
 import {
   dropdownContentStyle,
   dropdownOptionInteractiveStyle,
@@ -27,6 +28,7 @@ type ListFilterBarProps<TSort extends string = string> = {
   sortOptions: readonly Option<TSort>[];
   selectedSort: TSort;
   onSortChange: (value: TSort) => void;
+  filterLabel?: string;
 
   searchValue: string;
   onSearchChange: (value: string) => void;
@@ -88,10 +90,12 @@ function SortDropdown<TSort extends string>({
   options,
   value,
   onChange,
+  label = '정렬',
 }: {
   options: readonly Option<TSort>[];
   value: TSort;
   onChange: (value: TSort) => void;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -119,7 +123,7 @@ function SortDropdown<TSort extends string>({
     <div ref={rootRef} className="relative">
       <button
         type="button"
-        aria-label={`정렬: ${selectedLabel}`}
+        aria-label={`${label}: ${selectedLabel}`}
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
@@ -325,6 +329,7 @@ export function ListFilterBar<TSort extends string = string>({
   sortOptions,
   selectedSort,
   onSortChange,
+  filterLabel,
   searchValue,
   onSearchChange,
   onSearchSubmit,
@@ -338,7 +343,12 @@ export function ListFilterBar<TSort extends string = string>({
 }: ListFilterBarProps<TSort>) {
   return (
     <div className={cn('flex items-center gap-[10px]', className)}>
-      <SortDropdown options={sortOptions} value={selectedSort} onChange={onSortChange} />
+      <SortDropdown
+        options={sortOptions}
+        value={selectedSort}
+        onChange={onSortChange}
+        label={filterLabel}
+      />
 
       <SearchInput
         value={searchValue}
@@ -352,14 +362,16 @@ export function ListFilterBar<TSort extends string = string>({
       />
 
       {actionButton ? (
-        <button
+        <Button
           type="button"
           onClick={actionButton.onClick}
-          className="bg-secondary-700 hover:bg-secondary-800 flex h-[44px] items-center justify-center gap-[8px] rounded-[10px] px-[18px] text-[14px] font-medium text-white transition-colors"
+          size={44}
+          paddingX={18}
+          className="gap-[8px]"
         >
           <CreateIcon className="h-[16px] w-[16px]" aria-hidden="true" />
           {actionButton.label}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

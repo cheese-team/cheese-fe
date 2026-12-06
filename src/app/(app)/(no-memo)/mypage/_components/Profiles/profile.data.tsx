@@ -1,9 +1,8 @@
-import { ReactNode } from 'react';
+import type { HTMLInputTypeAttribute, ReactNode } from 'react';
 
 import {
   CompanyIcon,
   DocumentsIcon,
-  EmailIcon,
   IndustryIcon,
   LocationIcon,
   LogoutIcon,
@@ -36,21 +35,55 @@ type SettingItemData = {
   section: MypageItemSection;
   field: MypageItemField;
   label: string;
+
   value?: string;
+  editValue?: string;
+
   contactUrl?: string;
   document?: ProfileDocument;
   urlLabel?: string;
+
   icon: ReactNode;
   buttonIcon: ReactNode;
   buttonText: string;
+
   modalType?: MypageModalType;
   options?: string[];
+  inputType?: HTMLInputTypeAttribute;
+  min?: number;
   danger?: boolean;
 };
 
-function formatDate(dateString: string) {
+function normalizeDateOnly(dateString?: string) {
+  if (!dateString) return '';
+
+  const datePart = dateString.split('T')[0];
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return '';
+
+  return datePart;
+}
+
+function formatDateOnly(dateString?: string) {
+  const normalizedDate = normalizeDateOnly(dateString);
+
+  if (!normalizedDate) return '';
+
+  const [year, month, day] = normalizedDate.split('-');
+
+  return `${year}. ${month}. ${day}`;
+}
+
+function formatTimestampDate(dateString?: string) {
+  if (!dateString) return '';
+
   const date = new Date(dateString);
-  return `${date.getFullYear()}. ${String(date.getMonth() + 1).padStart(2, '0')}. ${String(date.getDate()).padStart(2, '0')}`;
+
+  if (Number.isNaN(date.getTime())) return '';
+
+  return `${date.getFullYear()}. ${String(date.getMonth() + 1).padStart(2, '0')}. ${String(
+    date.getDate(),
+  ).padStart(2, '0')}`;
 }
 
 export function getPersonalProfileItems(profile: PersonalProfile): SettingItemData[] {
@@ -179,31 +212,41 @@ export function getCompanyProfileItems(profile: CompanyProfile): SettingItemData
       field: 'employeeCount',
       label: '사원수',
       value: `${profile.employeeCount}명`,
+      editValue: String(profile.employeeCount ?? ''),
       icon: <EmployeeIcon className="h-6" />,
       buttonIcon: <PlusIcon className="h-3" />,
       buttonText: '추가',
       modalType: 'text',
+      inputType: 'number',
+      min: 0,
     },
     {
       section: 'companyProfile',
       field: 'foundedAt',
       label: '설립일',
-      value: formatDate(profile.foundedAt),
+      value: formatDateOnly(profile.foundedAt),
+      editValue: normalizeDateOnly(profile.foundedAt),
       icon: <CalendarIcon className="h-6" />,
       buttonIcon: <PlusIcon className="h-3" />,
       buttonText: '추가',
       modalType: 'text',
+      inputType: 'date',
     },
   ];
 }
 
 export function getAccountItems(profile: AccountSettings): SettingItemData[] {
+  const contactMethodLabel = getOptionLabel(CONTACT_METHOD_OPTIONS, profile.contactMethod);
+  const contactValue =
+    profile.contactMethod === 'email' ? profile.contactEmail : profile.contactUrl;
+
   return [
     {
       section: 'accountSettings',
       field: 'contactMethod',
       label: '선호하는 연락방식',
-      value: getOptionLabel(CONTACT_METHOD_OPTIONS, profile.contactMethod),
+      value: contactValue ? `${contactMethodLabel} (${contactValue})` : contactMethodLabel,
+      editValue: contactMethodLabel,
       contactUrl: profile.contactUrl,
       icon: <ContactIcon className="h-6" />,
       buttonIcon: <EditIcon className="h-[14px]" />,
@@ -212,20 +255,10 @@ export function getAccountItems(profile: AccountSettings): SettingItemData[] {
       modalType: 'select',
     },
     {
-      section: 'accountSettings',
-      field: 'email',
-      label: '이메일',
-      value: profile.email,
-      icon: <EmailIcon className="h-6" />,
-      buttonIcon: <EditIcon className="h-[14px]" />,
-      buttonText: '변경',
-      modalType: 'text',
-    },
-    {
       section: 'accountAction',
       field: 'updatePassword',
       label: '비밀번호',
-      value: `마지막 변경일: ${formatDate(profile.passwordUpdatedAt)}`,
+      value: `마지막 변경일: ${formatTimestampDate(profile.passwordUpdatedAt)}`,
       icon: <PasswordIcon className="h-6" />,
       buttonIcon: <EditIcon className="h-[14px]" />,
       buttonText: '변경',

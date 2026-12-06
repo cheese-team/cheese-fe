@@ -1,9 +1,10 @@
-import SettingItem from '../Layout/SettingItem';
+import { useRouter } from 'next/navigation';
 
+import SettingItem from '../Layout/SettingItem';
 import { getAccountItems } from './profile.data';
 
 import type { AccountSettings } from '@/types/profile';
-import type { MypageModalItem } from '..//Modal/types';
+import type { MypageModalItem } from '../Modal/types';
 
 type AccountSettingsProps = {
   profile: AccountSettings;
@@ -11,6 +12,8 @@ type AccountSettingsProps = {
 };
 
 export default function AccountSettings({ profile, onOpenModal }: AccountSettingsProps) {
+  const router = useRouter();
+
   const accountItems = getAccountItems(profile);
 
   return (
@@ -22,16 +25,23 @@ export default function AccountSettings({ profile, onOpenModal }: AccountSetting
           <div key={item.label} className="border-b border-gray-300 p-3 last:border-b-0">
             <SettingItem
               {...item}
+              truncateValue={item.field === 'contactMethod'}
               buttonClassName={item.danger ? '!text-error-subtle' : ''}
               onClick={() => {
+                if (item.field === 'updatePassword') {
+                  router.push('/reset-password');
+                  return;
+                }
+
                 if (!item.modalType) return;
 
                 onOpenModal({
                   section: item.section,
                   field: item.field,
                   label: item.label,
-                  value: item.value,
+                  value: item.editValue ?? item.value,
                   contactUrl: profile.contactUrl,
+                  contactEmail: profile.contactEmail,
                   buttonText: item.buttonText,
                   options: item.options,
                   modalType: item.modalType,

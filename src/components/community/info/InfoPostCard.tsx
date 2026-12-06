@@ -4,7 +4,9 @@ import Image from 'next/image';
 import { cn } from '@/lib/cn';
 import { getOptionLabel } from '@/lib/getOptionLabel';
 
-import { INFO_SORT_OPTIONS, POST_CONTENT_CLASS } from '@/app/(app)/community/_constants/community';
+import { INFO_SORT_OPTIONS } from '@/app/(app)/community/_constants/community';
+
+import { formatLikeCount } from '@/lib/formatLikeCount';
 
 import ViewIcon from '@/assets/icons/common/view.svg';
 import LikeOutlineIcon from '@/assets/icons/common/like-outline.svg';
@@ -12,15 +14,21 @@ import LikeFilledIcon from '@/assets/icons/common/like-filled.svg';
 import CommentIcon from '@/assets/icons/common/comment.svg';
 
 import type { InfoPost } from '@/types/community/community';
-import type { TogglePostLikeParams } from '@/types/community/community';
+import type { ToggleInfoPostLikeParams } from '@/types/community/community';
 
 type InfoPostCardProps = {
-  post: InfoPost;
+  post: Omit<InfoPost, 'author'>;
   wrapperClassName?: string;
-  onToggleLike: (variables: TogglePostLikeParams) => void;
+  onToggleLike?: (variables: ToggleInfoPostLikeParams) => void;
+  isLikePending?: boolean;
 };
 
-export default function InfoPostCard({ post, wrapperClassName, onToggleLike }: InfoPostCardProps) {
+export default function InfoPostCard({
+  post,
+  wrapperClassName,
+  onToggleLike,
+  isLikePending = false,
+}: InfoPostCardProps) {
   return (
     <article className={cn('border-b border-gray-300 p-5 leading-5', wrapperClassName)}>
       <div className="flex w-full items-center gap-5">
@@ -46,12 +54,7 @@ export default function InfoPostCard({ post, wrapperClassName, onToggleLike }: I
               </span>
               <h3 className="truncate">{post.title}</h3>
             </div>
-            <p
-              className={cn(
-                POST_CONTENT_CLASS,
-                'line-clamp-2 h-10 text-[14px] leading-5 font-medium text-gray-700',
-              )}
-            >
+            <p className="line-clamp-2 h-10 text-[14px] leading-5 font-medium text-gray-700">
               {post.previewText}
             </p>
           </Link>
@@ -67,9 +70,12 @@ export default function InfoPostCard({ post, wrapperClassName, onToggleLike }: I
 
               <button
                 type="button"
+                disabled={!onToggleLike || isLikePending}
+                aria-label="좋아요"
+                aria-pressed={post.isLiked}
                 onClick={() =>
-                  onToggleLike({
-                    postId: post.id,
+                  onToggleLike?.({
+                    infoId: post.id,
                     isLiked: post.isLiked,
                   })
                 }
@@ -80,7 +86,9 @@ export default function InfoPostCard({ post, wrapperClassName, onToggleLike }: I
                 ) : (
                   <LikeOutlineIcon className="w-[14px] text-gray-500" />
                 )}
-                <span>{post.likeCount}</span>
+                <span className={cn('font-medium', post.isLiked ? 'text-error-subtle' : '')}>
+                  {formatLikeCount(post.likeCount)}
+                </span>
               </button>
 
               <div className="flex items-center gap-1">

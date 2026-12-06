@@ -7,17 +7,18 @@ import ProfileImage from '@/components/common/ProfileImage';
 
 import { cn } from '@/lib/cn';
 import { formatDeadline, isRecruitClosed } from '@/lib/formatDeadline';
+import { formatLikeCount } from '@/lib/formatLikeCount';
 
 import LikeOutlineIcon from '@/assets/icons/common/like-outline.svg';
 import LikeFilledIcon from '@/assets/icons/common/like-filled.svg';
-import CommentIcon from '@/assets/icons/common/comment.svg';
 
 import type { Field, GroupPost } from '@/types/community/community';
-import type { TogglePostLikeParams } from '@/types/community/community';
+import type { ToggleGroupPostLikeParams } from '@/types/community/community';
 
 type GroupPostCardProps = {
   post: GroupPost;
-  onToggleLike: (variables: TogglePostLikeParams) => void;
+  onToggleLike: (variables: ToggleGroupPostLikeParams) => void;
+  isLikePending?: boolean;
 };
 
 const FIELD_ORDER: Field[] = ['FE', 'BE'];
@@ -26,7 +27,11 @@ function sortFields(fields: Field[]) {
   return FIELD_ORDER.filter((field) => fields.includes(field));
 }
 
-export default function GroupPostCard({ post, onToggleLike }: GroupPostCardProps) {
+export default function GroupPostCard({
+  post,
+  onToggleLike,
+  isLikePending = false,
+}: GroupPostCardProps) {
   const isClosed = isRecruitClosed(post.deadline);
 
   const sortedFields = sortFields(post.field);
@@ -34,7 +39,8 @@ export default function GroupPostCard({ post, onToggleLike }: GroupPostCardProps
   return (
     <article
       className={cn(
-        'flex h-[236px] w-full flex-col gap-2 rounded-[9px] border border-gray-300 p-5',
+        'relative flex h-[236px] w-full flex-col gap-2 rounded-[9px] border border-gray-300 p-5 shadow-none transition-shadow duration-200 focus-within:shadow-[0_4px_10px_rgba(0,0,0,0.10)] hover:shadow-[0_4px_10px_rgba(0,0,0,0.10)]',
+
         isClosed && 'opacity-50',
       )}
     >
@@ -51,34 +57,53 @@ export default function GroupPostCard({ post, onToggleLike }: GroupPostCardProps
           <span className="text-[12px] text-gray-600">{formatDeadline(post.deadline)}</span>
         </div>
 
-        <Link href={`/community/groups/${post.id}`} className="w-fit">
-          <h3 className="line-clamp-2 h-[60px] text-[14px] leading-[30px] font-bold">
+        <Link
+          href={`/community/groups/${post.id}`}
+          className="w-fit max-w-full after:absolute after:inset-0 after:rounded-[9px] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2"
+        >
+          <h3
+            className="line-clamp-2 h-[60px] text-[14px] leading-[30px] font-bold"
+            title={post.title}
+          >
             {post.title}
           </h3>
         </Link>
       </div>
 
-      <div className="text-[14px] leading-7 text-gray-700">
+      <div className="flex h-14 flex-col justify-end text-[14px] leading-7 text-gray-700">
         <div>모집인원: {post.recruitCount}명</div>
-        <div>예상기간: {post.expectedPeriod}</div>
+        {post.expectedPeriod?.trim() && (
+          <div className="truncate" title={`예상기간: ${post.expectedPeriod}`}>
+            예상기간: {post.expectedPeriod}
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between text-[12px] leading-[26px] text-gray-600">
-        <div className="flex items-center gap-[10.5px] pl-0.5">
-          <ProfileImage src={post.author.profileImageUrl} size={24} />
-          <div>{post.author.nickname} 님</div>
+        <div className="flex min-w-0 items-center gap-[10.5px] pl-0.5">
+          <div className="shrink-0">
+            <ProfileImage src={post.author.profileImageUrl} size={24} />
+          </div>
+
+          <div className="flex min-w-0 items-center gap-1">
+            <span className="min-w-0 truncate">{post.author.displayName}</span>
+            <span className="shrink-0">님</span>
+          </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="ml-3 flex shrink-0 gap-2">
           <button
+            type="button"
+            disabled={isLikePending}
             onClick={(e) => {
               e.stopPropagation();
+              if (isLikePending) return;
               onToggleLike({
-                postId: post.id,
+                groupId: post.id,
                 isLiked: post.isLiked,
               });
             }}
-            className="flex items-center gap-1"
+            className="relative z-10 flex items-center gap-1 [&_svg]:shrink-0"
           >
             {post.isLiked ? (
               <LikeFilledIcon className="text-error-subtle w-[13px]" />
@@ -86,13 +111,10 @@ export default function GroupPostCard({ post, onToggleLike }: GroupPostCardProps
               <LikeOutlineIcon className="w-[13px] text-gray-500" />
             )}
 
-            <span>{post.likeCount}</span>
+            <span className={cn('font-medium', post.isLiked ? 'text-error-subtle' : '')}>
+              {formatLikeCount(post.likeCount)}
+            </span>
           </button>
-
-          <div className="flex items-center gap-1">
-            <CommentIcon className="w-[15px] text-gray-500" />
-            <span>{post.commentCount}</span>
-          </div>
         </div>
       </div>
     </article>

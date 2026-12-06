@@ -1,6 +1,3 @@
-export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$/;
-
 export function validateNickname(nickname: string) {
   const trimmedNickname = nickname.trim();
 
@@ -15,39 +12,33 @@ export function validateNickname(nickname: string) {
   return undefined;
 }
 
-export function validateEmail(email: string) {
-  const trimmedEmail = email.trim();
+export function validateCompanyName(companyName: string) {
+  const trimmedCompanyName = companyName.trim();
 
-  if (!trimmedEmail) {
-    return '이메일을 입력해 주세요';
+  if (!trimmedCompanyName) {
+    return '회사명을 입력해 주세요';
   }
 
-  if (!EMAIL_REGEX.test(trimmedEmail)) {
-    return '이메일이 올바르지 않습니다';
-  }
-
-  return undefined;
-}
-
-export function validatePassword(password: string) {
-  if (!password) {
-    return '비밀번호를 입력해 주세요';
-  }
-
-  if (!PASSWORD_REGEX.test(password)) {
-    return '영문, 숫자, 특수문자를 포함하여 8자 이상이어야 합니다';
+  if (trimmedCompanyName.length < 2 || trimmedCompanyName.length > 20) {
+    return '회사명은 2~20자로 입력해 주세요';
   }
 
   return undefined;
 }
 
-export function validatePasswordConfirmation(password: string, passwordConfirmation: string) {
-  if (!passwordConfirmation) {
-    return '비밀번호를 다시 입력해 주세요';
+export function validateEmployeeCount(value: string): string | undefined {
+  const trimmed = value.trim();
+
+  if (!trimmed) return undefined;
+
+  const count = Number(trimmed);
+
+  if (!Number.isInteger(count) || count < 0) {
+    return '사원수는 0명 이상의 정수로 입력해주세요.';
   }
 
-  if (password !== passwordConfirmation) {
-    return '비밀번호가 일치하지 않습니다';
+  if (count > 9999999) {
+    return '사원수는 최대 9,999,999명까지 입력할 수 있습니다.';
   }
 
   return undefined;

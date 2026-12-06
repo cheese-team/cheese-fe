@@ -28,10 +28,13 @@ export type MypageModalItem = {
   label: string;
   value?: string;
   contactUrl?: string;
+  contactEmail?: string;
   document?: ProfileDocument;
   buttonText: string;
   options?: string[];
   modalType: MypageModalType;
+  inputType?: React.HTMLInputTypeAttribute;
+  min?: number;
   onConfirm?: () => void;
 };
 

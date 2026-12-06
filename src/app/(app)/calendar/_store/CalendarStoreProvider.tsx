@@ -1,198 +1,161 @@
 'use client';
 
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+
+import { ApiError } from '@/api/client';
+import { useCurrentUser } from '@/queries/auth/useCurrentUser';
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+  useCreateCalendarEventMutation,
+  useDeleteCalendarEventMutation,
+  useUpdateCalendarEventMutation,
+} from '@/queries/calendar/useCalendarMutations';
+import { useCalendarEvents } from '@/queries/calendar/useCalendarEvents';
 
 import {
   applyDraftToEvent,
   createCalendarEventFromDraft,
   hasTimedSlotConflict,
 } from '../_lib/event-mapper';
-import { mockEvents } from '../_model/mock-events';
-import type {
-  CalendarEvent,
-  CalendarEventCategory,
-  CalendarEventDraft,
-  EventColorId,
-  ReminderMinutes,
-} from '../_model/types';
+import type { CalendarEvent, CalendarEventDraft } from '../_model/types';
 
-const CALENDAR_STORAGE_KEY = 'cheese:calendar-events:v1';
-const EVENT_COLOR_IDS = [
-  'tag-red',
-  'tag-yellow',
-  'tag-green',
-  'tag-blue',
-  'tag-purple',
-  'tag-gray',
-] as const satisfies readonly EventColorId[];
-const EVENT_CATEGORIES = [
-  'interview',
-  'document',
-  'personal',
-  'assignment',
-  'meeting',
-  'etc',
-] as const satisfies readonly CalendarEventCategory[];
-const REMINDER_MINUTES = [
-  0, 5, 10, 15, 30, 60, 120, 1440,
-] as const satisfies readonly ReminderMinutes[];
+type CalendarMutationStatus =
+  | 'success'
+  | 'invalid'
+  | 'conflict'
+  | 'not-found'
+  | 'loading'
+  | 'error';
+type CalendarDeleteStatus = 'success' | 'not-found' | 'loading' | 'error';
 
 type CalendarStoreContextValue = {
   events: CalendarEvent[];
-  createEvent: (draft: CalendarEventDraft) => 'success' | 'invalid' | 'conflict';
-  updateEvent: (draft: CalendarEventDraft) => 'success' | 'invalid' | 'conflict' | 'not-found';
-  deleteEvent: (eventId: string) => void;
+  isLoading: boolean;
+  errorMessage: string | null;
+  createEvent: (draft: CalendarEventDraft) => Promise<CalendarMutationStatus>;
+  updateEvent: (draft: CalendarEventDraft) => Promise<CalendarMutationStatus>;
+  deleteEvent: (eventId: string) => Promise<CalendarDeleteStatus>;
 };
 
 const CalendarStoreContext = createContext<CalendarStoreContextValue | null>(null);
+const EMPTY_CALENDAR_EVENTS: CalendarEvent[] = [];
 
-function createEventId() {
-  if (typeof globalThis.crypto !== 'undefined' && 'randomUUID' in globalThis.crypto) {
-    return globalThis.crypto.randomUUID();
+function getCalendarErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error) {
+    return error.message;
   }
 
-  return `evt-${Date.now()}`;
+  return fallback;
 }
 
-function getInitialEvents() {
-  return mockEvents;
-}
-
-function isIncluded<T extends string | number>(value: unknown, values: readonly T[]): value is T {
-  return values.some((candidate) => candidate === value);
-}
-
-function isOptionalString(value: unknown): value is string | undefined {
-  return value === undefined || typeof value === 'string';
-}
-
-function isCalendarEvent(value: unknown): value is CalendarEvent {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  const event = value as Record<string, unknown>;
-
-  return (
-    typeof event.id === 'string' &&
-    typeof event.title === 'string' &&
-    typeof event.start === 'string' &&
-    typeof event.end === 'string' &&
-    isOptionalString(event.memo) &&
-    (event.allDay === undefined || typeof event.allDay === 'boolean') &&
-    isOptionalString(event.spaceId) &&
-    (event.colorId === undefined || isIncluded(event.colorId, EVENT_COLOR_IDS)) &&
-    (event.category === undefined || isIncluded(event.category, EVENT_CATEGORIES)) &&
-    (event.reminderMinutes === undefined || isIncluded(event.reminderMinutes, REMINDER_MINUTES)) &&
-    isOptionalString(event.location) &&
-    isOptionalString(event.url) &&
-    isOptionalString(event.createdAt) &&
-    isOptionalString(event.updatedAt)
-  );
-}
-
-function normalizeStoredEvent(event: CalendarEvent): CalendarEvent {
-  if (event.category === 'assignment') {
-    return { ...event, category: 'document' };
-  }
-
-  if (event.category === 'meeting') {
-    return { ...event, category: 'personal' };
-  }
-
-  return event;
-}
-
-function readStoredEvents() {
-  try {
-    const storedEvents = window.localStorage.getItem(CALENDAR_STORAGE_KEY);
-
-    if (!storedEvents) {
-      return null;
-    }
-
-    const parsedEvents: unknown = JSON.parse(storedEvents);
-
-    if (!Array.isArray(parsedEvents)) {
-      return null;
-    }
-
-    const validEvents = parsedEvents.filter(isCalendarEvent).map(normalizeStoredEvent);
-
-    return validEvents.length > 0 ? validEvents : null;
-  } catch {
+function getMutationErrorMessage(error: unknown, fallback: string) {
+  if (!error) {
     return null;
   }
-}
 
-function writeStoredEvents(events: CalendarEvent[]) {
-  try {
-    window.localStorage.setItem(CALENDAR_STORAGE_KEY, JSON.stringify(events));
-  } catch {
-    // localStorage 저장 실패는 UI 동작을 막지 않음
-  }
+  return getCalendarErrorMessage(error, fallback);
 }
 
 export function CalendarStoreProvider({ children }: { children: ReactNode }) {
-  const [events, setEvents] = useState<CalendarEvent[]>(getInitialEvents);
-  const storageReadyRef = useRef(false);
+  const {
+    data: currentUser,
+    error: currentUserError,
+    isPending: isCurrentUserPending,
+    isRefetchError: isCurrentUserRefetchError,
+  } = useCurrentUser();
+  const hasCurrentUserError = Boolean(currentUserError) || isCurrentUserRefetchError;
+  const hasAuthenticatedUser = Boolean(currentUser);
+  const canLoadCalendarEvents = hasAuthenticatedUser && !hasCurrentUserError;
+  const {
+    data: calendarEvents,
+    error: calendarEventsError,
+    isPending: isCalendarEventsPending,
+  } = useCalendarEvents({ enabled: canLoadCalendarEvents });
+  const {
+    mutateAsync: createCalendarEventAsync,
+    reset: resetCreateCalendarEvent,
+    error: createCalendarEventError,
+  } = useCreateCalendarEventMutation();
+  const {
+    mutateAsync: updateCalendarEventAsync,
+    reset: resetUpdateCalendarEvent,
+    error: updateCalendarEventError,
+  } = useUpdateCalendarEventMutation();
+  const {
+    mutateAsync: deleteCalendarEventAsync,
+    reset: resetDeleteCalendarEvent,
+    error: deleteCalendarEventError,
+  } = useDeleteCalendarEventMutation();
 
-  useEffect(() => {
-    let cancelled = false;
+  const events = canLoadCalendarEvents
+    ? (calendarEvents ?? EMPTY_CALENDAR_EVENTS)
+    : EMPTY_CALENDAR_EVENTS;
+  const isCalendarLoading =
+    isCurrentUserPending || (canLoadCalendarEvents && isCalendarEventsPending && !calendarEvents);
 
-    const timerId = window.setTimeout(() => {
-      if (cancelled) return;
-
-      const storedEvents = readStoredEvents();
-
-      if (storedEvents) {
-        setEvents(storedEvents);
-      }
-
-      storageReadyRef.current = true;
-    }, 0);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timerId);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!storageReadyRef.current) return;
-
-    writeStoredEvents(events);
-  }, [events]);
+  const resetMutationErrors = useCallback(() => {
+    resetCreateCalendarEvent();
+    resetUpdateCalendarEvent();
+    resetDeleteCalendarEvent();
+  }, [resetCreateCalendarEvent, resetDeleteCalendarEvent, resetUpdateCalendarEvent]);
 
   const createEvent = useCallback(
-    (draft: CalendarEventDraft) => {
-      const newEvent = createCalendarEventFromDraft(draft, createEventId());
+    async (draft: CalendarEventDraft): Promise<CalendarMutationStatus> => {
+      if (isCalendarLoading) {
+        return 'loading';
+      }
 
-      if (!newEvent) {
+      if (!canLoadCalendarEvents) {
+        return 'error';
+      }
+
+      resetMutationErrors();
+
+      const normalizedEvent = createCalendarEventFromDraft(draft, 'pending');
+
+      if (!normalizedEvent) {
         return 'invalid';
       }
 
-      if (hasTimedSlotConflict(events, newEvent)) {
+      if (hasTimedSlotConflict(events, normalizedEvent)) {
         return 'conflict';
       }
 
-      setEvents((prevEvents) => [...prevEvents, newEvent]);
-      return 'success';
+      try {
+        await createCalendarEventAsync({
+          draft: normalizedEvent,
+        });
+        return 'success';
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          resetCreateCalendarEvent();
+          return 'conflict';
+        }
+
+        return 'error';
+      }
     },
-    [events],
+    [
+      createCalendarEventAsync,
+      canLoadCalendarEvents,
+      events,
+      isCalendarLoading,
+      resetCreateCalendarEvent,
+      resetMutationErrors,
+    ],
   );
 
   const updateEvent = useCallback(
-    (draft: CalendarEventDraft) => {
+    async (draft: CalendarEventDraft): Promise<CalendarMutationStatus> => {
+      if (isCalendarLoading) {
+        return 'loading';
+      }
+
+      if (!canLoadCalendarEvents) {
+        return 'error';
+      }
+
+      resetMutationErrors();
+
       const editingEventId = draft.id;
 
       if (!editingEventId) {
@@ -215,26 +178,93 @@ export function CalendarStoreProvider({ children }: { children: ReactNode }) {
         return 'conflict';
       }
 
-      setEvents((prevEvents) =>
-        prevEvents.map((event) => (event.id === nextEvent.id ? nextEvent : event)),
-      );
-      return 'success';
+      try {
+        await updateCalendarEventAsync({
+          eventId: editingEventId,
+          draft: nextEvent,
+        });
+        return 'success';
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          resetUpdateCalendarEvent();
+          return 'not-found';
+        }
+
+        if (error instanceof ApiError && error.status === 409) {
+          resetUpdateCalendarEvent();
+          return 'conflict';
+        }
+
+        return 'error';
+      }
     },
-    [events],
+    [
+      canLoadCalendarEvents,
+      events,
+      isCalendarLoading,
+      resetMutationErrors,
+      resetUpdateCalendarEvent,
+      updateCalendarEventAsync,
+    ],
   );
 
-  const deleteEvent = useCallback((eventId: string) => {
-    setEvents((prevEvents) => prevEvents.filter((event) => event.id !== eventId));
-  }, []);
+  const deleteEvent = useCallback(
+    async (eventId: string): Promise<CalendarDeleteStatus> => {
+      if (isCalendarLoading) {
+        return 'loading';
+      }
+
+      if (!canLoadCalendarEvents) {
+        return 'error';
+      }
+
+      resetMutationErrors();
+
+      try {
+        await deleteCalendarEventAsync({ eventId });
+        return 'success';
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          resetDeleteCalendarEvent();
+          return 'not-found';
+        }
+
+        return 'error';
+      }
+    },
+    [
+      canLoadCalendarEvents,
+      deleteCalendarEventAsync,
+      isCalendarLoading,
+      resetDeleteCalendarEvent,
+      resetMutationErrors,
+    ],
+  );
+
+  const authErrorMessage =
+    !isCurrentUserPending && !canLoadCalendarEvents
+      ? getCalendarErrorMessage(currentUserError, '로그인 정보를 확인할 수 없습니다.')
+      : null;
+  const queryErrorMessage = calendarEventsError
+    ? getCalendarErrorMessage(calendarEventsError, '일정을 불러오지 못했습니다.')
+    : null;
+  const errorMessage =
+    authErrorMessage ??
+    queryErrorMessage ??
+    getMutationErrorMessage(createCalendarEventError, '일정을 등록하지 못했습니다.') ??
+    getMutationErrorMessage(updateCalendarEventError, '일정을 수정하지 못했습니다.') ??
+    getMutationErrorMessage(deleteCalendarEventError, '일정을 삭제하지 못했습니다.');
 
   const value = useMemo(
     () => ({
       events,
+      isLoading: isCalendarLoading,
+      errorMessage,
       createEvent,
       updateEvent,
       deleteEvent,
     }),
-    [events, createEvent, updateEvent, deleteEvent],
+    [events, isCalendarLoading, errorMessage, createEvent, updateEvent, deleteEvent],
   );
 
   return <CalendarStoreContext.Provider value={value}>{children}</CalendarStoreContext.Provider>;

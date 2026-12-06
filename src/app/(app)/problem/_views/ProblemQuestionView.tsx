@@ -1,107 +1,57 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-
 import ProblemExitConfirmModal from '../_components/ProblemExitConfirmModal';
 import ProblemQuestionCard from '../_components/ProblemQuestionCard';
 import ProblemSideToc from '../_components/ProblemSideToc';
 import ProblemSolvingHeader from '../_components/ProblemSolvingHeader';
-import { useProblemSolvingSession } from '../_contexts/ProblemSolvingSessionContext';
-import { mockProblemQuestions } from '../_data/mockProblemSolving';
-import type { ProblemQuestion } from '../_types/problemSolving';
+import { useProblemQuestionController } from '../_hooks/useProblemQuestionController';
 import { formatElapsedTime } from '../_utils/formatElapsedTime';
 
 type ProblemQuestionViewProps = {
   problemSetId: string;
-  question: ProblemQuestion;
-  questionIndex: number;
+  questionId: string;
   isReviewMode?: boolean;
 };
 
 export default function ProblemQuestionView({
   problemSetId,
-  question,
-  questionIndex,
+  questionId,
   isReviewMode = false,
 }: ProblemQuestionViewProps) {
-  const router = useRouter();
+  const controller = useProblemQuestionController({ problemSetId, questionId, isReviewMode });
 
-  const {
-    totalElapsedSeconds,
-    attempts,
-    isHydrated,
-    startQuestion,
-    saveDraft,
-    submitQuestion,
-    gradeQuestion,
-    retryQuestion,
-    pauseSession,
-    finishSession,
-    resetSession,
-  } = useProblemSolvingSession();
+  if (controller.status === 'loading') {
+    return (
+      <main className="bg-bg-1 flex min-h-dvh items-center justify-center text-[16px] font-medium text-gray-600">
+        문제를 불러오는 중입니다.
+      </main>
+    );
+  }
 
-  const [isTocOpen, setIsTocOpen] = useState(false);
-  const [isExitModalOpen, setIsExitModalOpen] = useState(false);
+  if (controller.status === 'error') {
+    return (
+      <main className="bg-bg-1 flex min-h-dvh flex-col items-center justify-center gap-4 text-[16px] font-medium text-gray-600">
+        <p role="alert">{controller.errorMessage}</p>
+        <button
+          type="button"
+          className="text-secondary-700 underline"
+          onClick={controller.handleReload}
+        >
+          다시 시도
+        </button>
+      </main>
+    );
+  }
 
-  const isLastQuestion = questionIndex === mockProblemQuestions.length - 1;
-  const previousQuestion = mockProblemQuestions[questionIndex - 1];
-  const nextQuestion = mockProblemQuestions[questionIndex + 1];
-  const reviewQuery = isReviewMode ? '?from=result' : '';
+  if (controller.status === 'not-in-set') {
+    return (
+      <main className="bg-bg-1 flex min-h-dvh items-center justify-center text-[16px] font-medium text-gray-600">
+        문제집에 포함되지 않은 문제입니다.
+      </main>
+    );
+  }
 
-  useEffect(() => {
-    if (isHydrated) {
-      startQuestion(question.id, { review: isReviewMode });
-    }
-  }, [isHydrated, isReviewMode, question.id, startQuestion]);
-
-  const handleNext = () => {
-    if (isLastQuestion) {
-      finishSession();
-      router.push(`/problem/${problemSetId}/result`);
-      return;
-    }
-
-    router.push(`/problem/${problemSetId}/questions/${nextQuestion.id}${reviewQuery}`);
-  };
-
-  const handleRetry = () => {
-    retryQuestion(question.id);
-  };
-
-  const handleOpenExitModal = () => {
-    pauseSession();
-    setIsTocOpen(false);
-    setIsExitModalOpen(true);
-  };
-
-  const handleCloseExitModal = () => {
-    setIsExitModalOpen(false);
-
-    if (isReviewMode || !attempts[question.id]?.submitted) {
-      startQuestion(question.id, { review: isReviewMode });
-    }
-  };
-
-  const handleHeaderBack = () => {
-    if (isReviewMode) {
-      pauseSession();
-      router.push(`/problem/${problemSetId}/result`);
-      return;
-    }
-
-    handleOpenExitModal();
-  };
-
-  const handleSaveAndExit = () => {
-    pauseSession();
-    router.push(`/problem/${problemSetId}`);
-  };
-
-  const handleExitWithoutSave = () => {
-    resetSession();
-    router.push(`/problem/${problemSetId}`);
-  };
+  const { question } = controller;
 
   return (
     <main className="bg-bg-1 min-h-dvh">
@@ -111,65 +61,59 @@ export default function ProblemQuestionView({
             ? '최종 결과로 돌아가기'
             : `${String(question.no).padStart(2, '0')}. ${question.title}`
         }
-        backHref={isReviewMode ? `/problem/${problemSetId}/result` : `/problem/${problemSetId}`}
-        onBack={handleHeaderBack}
-        elapsedTime={formatElapsedTime(totalElapsedSeconds)}
-        current={question.no}
-        total={mockProblemQuestions.length}
-        onMenuClick={() => {
-          setIsTocOpen(true);
-        }}
+        backHref={controller.backHref}
+        onBack={controller.handleHeaderBack}
+        elapsedTime={formatElapsedTime(controller.totalElapsedSeconds)}
+        current={controller.completedCount}
+        total={controller.questions.length}
+        onMenuClick={controller.handleOpenToc}
       />
 
       <div className="flex min-h-[calc(100dvh-80px)] items-center justify-center py-[60px]">
-        {isHydrated && (
+        {controller.isHydrated && (
           <ProblemQuestionCard
-            key={`${question.id}:${isReviewMode ? 'review' : 'solve'}`}
+            key={`${question.id}:${isReviewMode}`}
             question={question}
-            initialAttempt={attempts[question.id]}
-            isLastQuestion={isLastQuestion}
+            attempt={controller.attempt}
+            isLastQuestion={controller.isLastQuestion}
             isReviewMode={isReviewMode}
-            onDraftChange={(draft) => {
-              saveDraft(question.id, draft);
-            }}
-            onSubmitAnswer={(submission) => {
-              submitQuestion(question.id, submission);
-            }}
-            onSelfCheck={(status) => {
-              gradeQuestion(question.id, status);
-            }}
-            onNext={handleNext}
-            onRetry={handleRetry}
+            isBusy={controller.isBusy}
+            isSubmitting={controller.isSubmitting}
+            isRetrying={controller.isRetrying}
+            onDraftChange={controller.handleDraftChange}
+            onSubmitAnswer={controller.handleSubmitAnswer}
+            onSelfCheck={controller.handleSelfCheck}
+            onRetry={controller.handleRetry}
+            onNext={controller.handleNext}
           />
         )}
       </div>
 
       <ProblemSideToc
         problemSetId={problemSetId}
-        questions={mockProblemQuestions}
-        isOpen={isTocOpen}
-        onClose={() => {
-          setIsTocOpen(false);
-        }}
+        questions={controller.questions}
+        isOpen={controller.isTocOpen}
+        onClose={controller.handleCloseToc}
         navigation={{
-          previousHref: previousQuestion
-            ? `/problem/${problemSetId}/questions/${previousQuestion.id}${reviewQuery}`
-            : undefined,
-          nextHref: nextQuestion
-            ? `/problem/${problemSetId}/questions/${nextQuestion.id}${reviewQuery}`
-            : `/problem/${problemSetId}/result`,
-          previousDisabled: !previousQuestion,
+          previousHref: controller.previousHref,
+          nextHref: controller.nextHref,
+          previousDisabled: !controller.previousHref,
           nextDisabled: false,
-          onExitClick: handleOpenExitModal,
+          onExitClick: controller.handleOpenExitModal,
         }}
-        questionHrefSuffix={reviewQuery}
+        questionHrefSuffix={controller.reviewQuery}
+        isBusy={controller.isBusy}
+        onNavigate={(href) => {
+          void controller.handleSaveAndNavigate(href);
+        }}
       />
 
       <ProblemExitConfirmModal
-        isOpen={isExitModalOpen}
-        onClose={handleCloseExitModal}
-        onSaveAndExit={handleSaveAndExit}
-        onExitWithoutSave={handleExitWithoutSave}
+        isOpen={controller.isExitModalOpen}
+        onClose={controller.handleCloseExitModal}
+        isPending={controller.isBusy}
+        onSaveAndExit={controller.handleSaveAndExit}
+        onExitWithoutSave={controller.handleExitWithoutSave}
       />
     </main>
   );

@@ -27,6 +27,7 @@ import {
 type MemoRichEditorProps = {
   value: string;
   onChange: (value: string) => void;
+  onDirtyChange?: (hasChanges: boolean) => void;
   children?: ReactNode;
 };
 
@@ -165,7 +166,7 @@ function MemoEditorToolbar({ editor }: { editor: Editor | null }) {
   };
 
   return (
-    <div className="flex h-[56px] shrink-0 items-center gap-[8px] border-b border-gray-300 px-[32px]">
+    <div className="flex min-h-[56px] shrink-0 flex-wrap items-center gap-2 border-b border-gray-300 px-6 py-2 lg:px-8">
       <ToolbarButton
         label="굵게"
         disabled={disabled}
@@ -252,10 +253,18 @@ function MemoEditorToolbar({ editor }: { editor: Editor | null }) {
   );
 }
 
-export function MemoRichEditor({ value, onChange, children }: MemoRichEditorProps) {
+export function MemoRichEditor({ value, onChange, onDirtyChange, children }: MemoRichEditorProps) {
+  const initialDocumentRef = useRef<Editor['state']['doc'] | null>(null);
   const editor = useEditor({
+    // 입력한 기호가 목록이나 제목으로 자동 변환되지 않도록 한다.
+    enableInputRules: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        link: false,
+        underline: false,
+        // 기존 목록 뒤의 자동 문단 추가를 사용자 변경으로 감지하지 않도록 한다.
+        trailingNode: false,
+      }),
       Underline,
       TextStyle,
       Color,
@@ -275,12 +284,17 @@ export function MemoRichEditor({ value, onChange, children }: MemoRichEditorProp
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        class:
-          'memo-rich-editor min-h-[180px] w-full outline-none text-[16px] font-medium leading-[24px] text-gray-700',
+        class: cn(
+          'memo-rich-editor min-h-[180px] w-full wrap-anywhere outline-none text-[16px] font-medium leading-[24px] text-gray-700',
+          '[&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6',
+        ),
       },
     },
-    onUpdate: ({ editor: currentEditor }) => {
+    onUpdate: ({ editor: currentEditor, transaction }) => {
+      // HTML 직렬화 차이 대신 첫 변경 직전의 문서 구조와 비교한다.
+      initialDocumentRef.current ??= transaction.before;
       onChange(currentEditor.getHTML());
+      onDirtyChange?.(!initialDocumentRef.current.eq(currentEditor.state.doc));
     },
   });
 
@@ -294,10 +308,10 @@ export function MemoRichEditor({ value, onChange, children }: MemoRichEditorProp
   }, [editor, value]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <MemoEditorToolbar editor={editor} />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-[64px] pt-[48px] pb-[48px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 [scrollbar-width:none] lg:px-10 lg:py-8 xl:px-[64px] xl:py-[48px] [&::-webkit-scrollbar]:hidden">
         {children}
 
         <div className="mt-[24px]">
