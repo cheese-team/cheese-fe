@@ -24,13 +24,7 @@ export function DashboardPreview() {
       aria-label="일정, 문제집, 커뮤니티 게시글을 한눈에 보여주는 치즈 홈 화면 예시"
       className="relative aspect-[907/503] w-full max-w-[907px] overflow-hidden rounded-[24px] shadow-[0_-4px_20px_rgba(0,0,0,0.1)] before:pointer-events-none before:absolute before:inset-0 before:rounded-[inherit] before:border-x-2 before:border-t-2 before:border-white before:bg-gray-950 before:bg-clip-padding"
     >
-      <div className="absolute top-1/2 left-1/2 h-[94.2346%] w-[95.9206%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[16px]">
-        <Image
-          src="/images/landing/dashboard-background.png"
-          alt=""
-          fill
-          sizes="(max-width: 955px) calc(100vw - 48px), 870px"
-        />
+      <div className="absolute top-1/2 left-1/2 h-[94.2346%] w-[95.9206%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[16px] bg-white">
         <Image
           src="/images/landing/dashboard.png"
           alt=""
