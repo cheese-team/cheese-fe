@@ -45,7 +45,7 @@ const MEMO_COLOR_PICKER_OPTIONS = MEMO_COLOR_OPTIONS.map((option) => ({
 
 function PhotoPlaceholder() {
   return (
-    <div className="relative h-[260px] w-[450px] overflow-hidden bg-gray-100">
+    <div className="relative aspect-[450/260] w-[450px] max-w-full overflow-hidden bg-gray-100">
       <Image
         src={NO_PICTURE_IMAGE_SRC}
         alt="No photo"
@@ -62,7 +62,7 @@ function MemoImagePreview({ src }: { src: string }) {
   return (
     <div
       aria-hidden="true"
-      className="h-[260px] w-[450px] bg-gray-100 bg-cover bg-center"
+      className="aspect-[450/260] w-[450px] max-w-full bg-gray-100 bg-cover bg-center"
       style={{
         backgroundImage: `url(${src})`,
       }}
@@ -283,12 +283,12 @@ function MemoEditorModalContent({
 
   return (
     <div
-      className="absolute inset-0 z-50 flex items-start justify-center bg-transparent pt-[150px]"
+      className="absolute inset-0 z-50 flex items-start justify-center bg-transparent px-6 pt-[clamp(24px,calc((100dvh-780px)/2),150px)] pb-6"
       onMouseDown={handleBackdropMouseDown}
     >
       <section
         inert={isCloseConfirmOpen}
-        className="flex h-[780px] w-[990px] flex-col overflow-hidden rounded-[8px] border border-gray-300 bg-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]"
+        className="flex h-[780px] max-h-full min-h-0 w-full max-w-[990px] min-w-0 flex-col overflow-hidden rounded-[8px] border border-gray-300 bg-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]"
       >
         <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-gray-300 bg-gray-100 px-[24px]">
           <div className="flex items-center gap-[8px]">
@@ -317,7 +317,7 @@ function MemoEditorModalContent({
           </button>
         </header>
 
-        <div className="flex h-[56px] shrink-0 items-center justify-between border-b border-gray-300 px-[32px]">
+        <div className="flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-gray-300 px-6 py-2 lg:px-8">
           <div className="flex items-center gap-[6px]">
             <span className="text-[12px] leading-[18px] font-medium text-gray-600">
               메모 색상 설정
@@ -416,7 +416,7 @@ function MemoEditorModalContent({
         <div
           role="alert"
           aria-live="assertive"
-          className="bg-tag-red-100 text-error pointer-events-none absolute top-[20px] left-1/2 z-[60] flex min-h-[44px] -translate-x-1/2 items-center rounded-[8px] px-[18px] py-[10px] text-[14px] leading-[20px] font-medium whitespace-nowrap shadow-[0_6px_20px_rgba(15,23,42,0.14)]"
+          className="bg-tag-red-100 text-error pointer-events-none absolute top-[20px] left-1/2 z-[60] flex min-h-[44px] w-max max-w-[calc(100%-48px)] -translate-x-1/2 items-center rounded-[8px] px-[18px] py-[10px] text-[14px] leading-[20px] font-medium break-keep shadow-[0_6px_20px_rgba(15,23,42,0.14)]"
         >
           {requestErrorMessage ??
             imageErrorMessage ??
