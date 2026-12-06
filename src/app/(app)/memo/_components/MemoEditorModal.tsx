@@ -1,7 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+
+import ConfirmModal from '@/app/(app)/(no-memo)/mypage/_components/Modal/ConfirmModal';
 
 import ArrowIcon from '@/assets/icons/common/arrow.svg';
 import CreateIcon from '@/assets/icons/common/create.svg';
@@ -43,7 +45,7 @@ const MEMO_COLOR_PICKER_OPTIONS = MEMO_COLOR_OPTIONS.map((option) => ({
 
 function PhotoPlaceholder() {
   return (
-    <div className="relative h-[260px] w-[450px] overflow-hidden bg-gray-100">
+    <div className="relative aspect-[450/260] w-[450px] max-w-full overflow-hidden bg-gray-100">
       <Image
         src={NO_PICTURE_IMAGE_SRC}
         alt="No photo"
@@ -60,7 +62,7 @@ function MemoImagePreview({ src }: { src: string }) {
   return (
     <div
       aria-hidden="true"
-      className="h-[260px] w-[450px] bg-gray-100 bg-cover bg-center"
+      className="aspect-[450/260] w-[450px] max-w-full bg-gray-100 bg-cover bg-center"
       style={{
         backgroundImage: `url(${src})`,
       }}
@@ -79,22 +81,108 @@ function MemoEditorModalContent({
   onDelete,
 }: MemoEditorModalContentProps) {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const closeConfirmRef = useRef<HTMLDivElement>(null);
+  const closeTriggerRef = useRef<HTMLElement | null>(null);
 
-  const [title, setTitle] = useState(memo?.title ?? '');
-  const [content, setContent] = useState(removeContentImages(memo?.content ?? ''));
-  const [color, setColor] = useState<MemoColor | undefined>(memo?.color);
-  const [pinned, setPinned] = useState(Boolean(memo?.pinned));
-  const [imageSrc, setImageSrc] = useState(memo?.imageSrc ?? '');
+  const [initialValues] = useState(() => ({
+    title: memo?.title ?? '',
+    content: removeContentImages(memo?.content ?? ''),
+    color: memo?.color,
+    pinned: Boolean(memo?.pinned),
+    imageSrc: memo?.imageSrc ?? '',
+  }));
+  const [title, setTitle] = useState(initialValues.title);
+  const [content, setContent] = useState(initialValues.content);
+  const [hasContentChanges, setHasContentChanges] = useState(false);
+  const [color, setColor] = useState<MemoColor | undefined>(initialValues.color);
+  const [pinned, setPinned] = useState(initialValues.pinned);
+  const [imageSrc, setImageSrc] = useState(initialValues.imageSrc);
   const [imageFile, setImageFile] = useState<File | undefined>();
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [imageErrorMessage, setImageErrorMessage] = useState<string | null>(null);
   const [isDeleteWarningVisible, setIsDeleteWarningVisible] = useState(false);
+  const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleBackdropMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget || isSubmitting) return;
+  const hasTitleChanges = memo
+    ? (title.trim() || '제목') !== (initialValues.title.trim() || '제목')
+    : title.trim() !== initialValues.title.trim();
+  const hasChanges =
+    hasTitleChanges ||
+    hasContentChanges ||
+    color !== initialValues.color ||
+    pinned !== initialValues.pinned ||
+    imageSrc !== initialValues.imageSrc ||
+    Boolean(imageFile);
+  const isSaveDisabled =
+    isSubmitting ||
+    isCloseConfirmOpen ||
+    Boolean(imageErrorMessage) ||
+    Boolean(memo && !hasChanges);
 
-    onClose();
+  useEffect(() => {
+    if (!isCloseConfirmOpen) return;
+
+    const dialog = closeConfirmRef.current;
+    const trigger = closeTriggerRef.current;
+    const fallback = closeButtonRef.current;
+    const frame = requestAnimationFrame(() => dialog?.focus({ preventScroll: true }));
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialog) return;
+
+      const controls = dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      const activeElement = document.activeElement;
+      if (!first || !last) {
+        event.preventDefault();
+        dialog.focus();
+      } else if (
+        event.shiftKey &&
+        (activeElement === first || activeElement === dialog || !dialog.contains(activeElement))
+      ) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (activeElement === last || !dialog.contains(activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', handleKeyDown);
+      requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        const target = trigger?.isConnected ? trigger : fallback;
+        if (target?.isConnected) target.focus({ preventScroll: true });
+      });
+    };
+  }, [isCloseConfirmOpen]);
+
+  const handleRequestClose = () => {
+    if (isSubmitting || isCloseConfirmOpen) return;
+
+    if (!hasChanges) {
+      onClose();
+      return;
+    }
+
+    const activeElement = document.activeElement;
+    closeTriggerRef.current =
+      activeElement instanceof HTMLElement && activeElement !== document.body
+        ? activeElement
+        : null;
+    setIsCloseConfirmOpen(true);
+  };
+
+  const handleBackdropMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+
+    handleRequestClose();
   };
 
   const openImagePicker = () => {
@@ -127,7 +215,7 @@ function MemoEditorModalContent({
   };
 
   const handleSubmit = async () => {
-    if (isSubmitting || imageErrorMessage) return;
+    if (isSaveDisabled) return;
 
     setIsSubmitting(true);
     setRequestErrorMessage(null);
@@ -195,15 +283,19 @@ function MemoEditorModalContent({
 
   return (
     <div
-      className="absolute inset-0 z-50 flex items-start justify-center bg-transparent pt-[150px]"
+      className="absolute inset-0 z-50 flex items-start justify-center bg-transparent px-6 pt-[clamp(24px,calc((100dvh-780px)/2),150px)] pb-6"
       onMouseDown={handleBackdropMouseDown}
     >
-      <section className="flex h-[780px] w-[990px] flex-col overflow-hidden rounded-[8px] border border-gray-300 bg-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
+      <section
+        inert={isCloseConfirmOpen}
+        className="flex h-[780px] max-h-full min-h-0 w-full max-w-[990px] min-w-0 flex-col overflow-hidden rounded-[8px] border border-gray-300 bg-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]"
+      >
         <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-gray-300 bg-gray-100 px-[24px]">
           <div className="flex items-center gap-[8px]">
             <button
+              ref={closeButtonRef}
               type="button"
-              onClick={onClose}
+              onClick={handleRequestClose}
               disabled={isSubmitting}
               aria-label="닫기"
               className="flex h-[30px] w-[30px] items-center justify-center text-gray-700"
@@ -217,15 +309,15 @@ function MemoEditorModalContent({
           <button
             type="button"
             onClick={() => void handleSubmit()}
-            disabled={isSubmitting}
-            className="bg-secondary-700 flex h-[44px] w-[104px] items-center justify-center gap-[8px] rounded-[10px] text-[14px] font-medium text-white disabled:cursor-wait disabled:opacity-60"
+            disabled={isSaveDisabled}
+            className="bg-secondary-700 flex h-[44px] w-[104px] items-center justify-center gap-[8px] rounded-[10px] text-[14px] font-medium text-white disabled:cursor-default disabled:opacity-60"
           >
             <CreateIcon className="h-[16px] w-[16px]" aria-hidden="true" />
             {isSubmitting ? '저장 중...' : memo ? '수정하기' : '생성하기'}
           </button>
         </header>
 
-        <div className="flex h-[56px] shrink-0 items-center justify-between border-b border-gray-300 px-[32px]">
+        <div className="flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-gray-300 px-6 py-2 lg:px-8">
           <div className="flex items-center gap-[6px]">
             <span className="text-[12px] leading-[18px] font-medium text-gray-600">
               메모 색상 설정
@@ -296,7 +388,7 @@ function MemoEditorModalContent({
           </div>
         </div>
 
-        <MemoRichEditor value={content} onChange={setContent}>
+        <MemoRichEditor value={content} onChange={setContent} onDirtyChange={setHasContentChanges}>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -308,11 +400,23 @@ function MemoEditorModalContent({
         </MemoRichEditor>
       </section>
 
+      <ConfirmModal
+        isOpen={isCloseConfirmOpen}
+        title="메모를 닫으시겠어요?"
+        description={'저장하지 않은 변경 사항이 있습니다.\n닫으면 변경 내용이 사라집니다.'}
+        cancelText="계속 작성하기"
+        buttonText="저장하지 않고 닫기"
+        dialogRef={closeConfirmRef}
+        closeDisabled={isSubmitting}
+        onClose={() => setIsCloseConfirmOpen(false)}
+        onConfirm={onClose}
+      />
+
       {requestErrorMessage || imageErrorMessage || isDeleteWarningVisible ? (
         <div
           role="alert"
           aria-live="assertive"
-          className="bg-tag-red-100 text-error pointer-events-none absolute top-[20px] left-1/2 z-[60] flex min-h-[44px] -translate-x-1/2 items-center rounded-[8px] px-[18px] py-[10px] text-[14px] leading-[20px] font-medium whitespace-nowrap shadow-[0_6px_20px_rgba(15,23,42,0.14)]"
+          className="bg-tag-red-100 text-error pointer-events-none absolute top-[20px] left-1/2 z-[60] flex min-h-[44px] w-max max-w-[calc(100%-48px)] -translate-x-1/2 items-center rounded-[8px] px-[18px] py-[10px] text-[14px] leading-[20px] font-medium break-keep shadow-[0_6px_20px_rgba(15,23,42,0.14)]"
         >
           {requestErrorMessage ??
             imageErrorMessage ??

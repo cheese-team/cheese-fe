@@ -1,0 +1,122 @@
+.markdown {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.markdown :is(p, pre, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, hr) {
+  margin-block: 12px;
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown p,
+.literalHtml {
+  white-space: pre-wrap;
+}
+
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+.markdown :is(ul, ol) {
+  padding-left: 24px;
+}
+
+.markdown ul {
+  list-style-type: disc;
+}
+
+.markdown ol {
+  list-style-type: decimal;
+}
+
+.markdown blockquote {
+  border-left: 3px solid var(--color-gray-300);
+  padding-left: 16px;
+}
+
+.markdown a {
+  color: var(--color-secondary-700);
+  text-decoration: underline;
+}
+
+.markdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.markdown code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  letter-spacing: normal;
+}
+
+.markdown :not(pre) > code {
+  border-radius: 4px;
+  background: var(--color-gray-100);
+  padding: 2px 4px;
+  font-size: 0.9em;
+}
+
+.markdown pre {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--color-gray-100);
+  padding: 16px;
+  color: var(--color-gray-900);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 24px;
+  overflow-wrap: normal;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.markdown pre:focus-visible {
+  outline: 2px solid var(--color-secondary-600);
+  outline-offset: 2px;
+}
+
+.markdown pre code {
+  display: block;
+  font-size: inherit;
+}
+
+.markdown :global(.hljs-comment),
+.markdown :global(.hljs-quote) {
+  color: var(--color-gray-600);
+}
+
+.markdown :global(.hljs-keyword),
+.markdown :global(.hljs-selector-tag),
+.markdown :global(.hljs-literal),
+.markdown :global(.hljs-name) {
+  color: #8250df;
+}
+
+.markdown :global(.hljs-string),
+.markdown :global(.hljs-regexp),
+.markdown :global(.hljs-addition) {
+  color: #116329;
+}
+
+.markdown :global(.hljs-title),
+.markdown :global(.hljs-built_in),
+.markdown :global(.hljs-number),
+.markdown :global(.hljs-attr),
+.markdown :global(.hljs-type) {
+  color: #0550ae;
+}
+
+.markdown :global(.hljs-meta),
+.markdown :global(.hljs-variable),
+.markdown :global(.hljs-deletion) {
+  color: #b42318;
+}

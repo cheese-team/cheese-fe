@@ -133,10 +133,19 @@ export default function ProblemQuestionEditor({
           required
           disabled={disabled}
           aria-invalid={Boolean(errors.question)}
-          aria-describedby={errors.question ? `${prefix}-question-error` : undefined}
+          aria-describedby={`${prefix}-markdown-help${errors.question ? ` ${prefix}-question-error` : ''}`}
           placeholder="풀이 화면에 표시할 질문을 입력해 주세요"
           className={TEXTAREA_STYLE}
         />
+        <div id={`${prefix}-markdown-help`} className="text-text-muted text-xs leading-5">
+          <p>문제 내용과 추가 설명·힌트·해설에 Markdown을 사용할 수 있습니다.</p>
+          <p>
+            코드는 아래처럼 언어명(python, javascript, typescript, java, sql 등)과 함께 감싸 주세요.
+          </p>
+          <pre className="mt-2 overflow-x-auto rounded-[5px] bg-gray-100 p-3 font-mono">
+            {'```python\nprint("Hello, Cheese!")\n```'}
+          </pre>
+        </div>
         {errors.question && (
           <p id={`${prefix}-question-error`} role="alert" className="text-text-error text-xs">
             {errors.question}
@@ -303,6 +312,7 @@ export default function ProblemQuestionEditor({
                 value={draft[key]}
                 onChange={(event) => onChange({ [key]: event.target.value })}
                 disabled={disabled}
+                aria-describedby={`${prefix}-markdown-help`}
                 className={TEXTAREA_STYLE}
               />
             </div>

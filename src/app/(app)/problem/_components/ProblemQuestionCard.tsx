@@ -11,6 +11,7 @@ import ReturnIcon from '@/assets/icons/problem/return.svg';
 import { Button } from '@/components/common/Button';
 
 import type { ProblemAttempt, ProblemQuestion, ProblemSolveStatus } from '../_types/problemSolving';
+import ProblemMarkdown from './ProblemMarkdown';
 import ProblemStatusIcon from './ProblemStatusIcon';
 
 type GradedStatus = Exclude<ProblemSolveStatus, 'pending'>;
@@ -168,23 +169,23 @@ export default function ProblemQuestionCard({
 
   return (
     <section className="bg-bg-white w-[960px] rounded-[15px] px-[40px] py-[40px]">
-      <div className="flex items-start gap-[12px] text-[16px] leading-[30px] font-medium">
+      <h1 className="flex items-start gap-[12px] text-[16px] leading-[30px] font-medium">
         <span className="text-secondary-700 shrink-0 tracking-normal">
           문제 {String(question.no).padStart(2, '0')}.
         </span>
         <span className="min-w-0 tracking-[-0.02em] wrap-anywhere text-gray-700">
           {question.title}
         </span>
-      </div>
-
-      <h1 className="mt-[40px] text-[20px] leading-[30px] font-bold tracking-[-0.04em] wrap-anywhere whitespace-pre-wrap text-gray-950">
-        {question.question}
       </h1>
 
+      <ProblemMarkdown className="mt-[40px] text-[20px] leading-[30px] font-bold tracking-[-0.04em] text-gray-950">
+        {question.question}
+      </ProblemMarkdown>
+
       {question.description && (
-        <p className="mt-[12px] text-[16px] leading-[24px] wrap-anywhere whitespace-pre-wrap text-gray-700">
+        <ProblemMarkdown className="mt-[12px] text-[16px] leading-[24px] text-gray-700">
           {question.description}
-        </p>
+        </ProblemMarkdown>
       )}
 
       {question.type === 'shortAnswer' && (
@@ -257,9 +258,9 @@ export default function ProblemQuestionCard({
             </p>
           )}
           {question.explanation && (
-            <p className="mt-[12px] text-[18px] leading-[24px] font-medium tracking-normal wrap-anywhere whitespace-pre-wrap text-gray-900">
+            <ProblemMarkdown className="mt-[12px] text-[18px] leading-[24px] font-medium tracking-normal text-gray-900">
               {question.explanation}
-            </p>
+            </ProblemMarkdown>
           )}
         </>
       )}
@@ -272,9 +273,10 @@ export default function ProblemQuestionCard({
                 작성한 답안을 직접 채점해 주세요.
               </p>
               {question.explanation && (
-                <p className="mt-[12px] text-[16px] leading-[24px] font-medium wrap-anywhere whitespace-pre-wrap text-gray-700">
-                  해설 : {question.explanation}
-                </p>
+                <div className="mt-[12px] text-[16px] leading-[24px] font-medium text-gray-700">
+                  <p className="mb-2">해설 :</p>
+                  <ProblemMarkdown>{question.explanation}</ProblemMarkdown>
+                </div>
               )}
               <div className="mt-[16px] w-[330px] overflow-hidden rounded-[10px] border border-gray-300">
                 <button
@@ -329,9 +331,9 @@ export default function ProblemQuestionCard({
           <p className="text-[16px] leading-[24px] font-medium tracking-[-0.04em] text-gray-900">
             Hint 1.
           </p>
-          <p className="mt-[8px] text-[18px] leading-[24px] font-medium tracking-normal wrap-anywhere whitespace-pre-wrap text-gray-700">
+          <ProblemMarkdown className="mt-[8px] text-[18px] leading-[24px] font-medium tracking-normal text-gray-700">
             {question.hint}
-          </p>
+          </ProblemMarkdown>
         </div>
       )}
 

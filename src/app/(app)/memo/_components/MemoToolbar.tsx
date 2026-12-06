@@ -139,7 +139,10 @@ function SortDropdown({
       >
         <MemoFilterIcon className="h-6 w-4 shrink-0 [&_path]:fill-current" aria-hidden="true" />
         <FilterChevronIcon
-          className="h-6 w-2.5 shrink-0 [&_path]:fill-current"
+          className={cn(
+            'h-6 w-2.5 shrink-0 transition-transform [&_path]:fill-current',
+            open && 'rotate-180',
+          )}
           aria-hidden="true"
         />
       </button>
@@ -231,10 +234,13 @@ function MemoSearchBox({
   };
 
   return (
-    <div ref={rootRef} className="relative">
+    <div
+      ref={rootRef}
+      className="relative order-last w-full max-w-[500px] min-w-[240px] @min-[640px]:order-none @min-[640px]:flex-1"
+    >
       <div
         className={cn(
-          'flex h-11 w-[500px] items-center gap-2 rounded-[10px] border p-3 text-gray-500 transition-colors',
+          'flex h-11 w-full items-center gap-2 rounded-[10px] border p-3 text-gray-500 transition-colors',
           open ? 'border-secondary-700' : 'border-gray-300',
         )}
       >
@@ -336,8 +342,8 @@ export function MemoToolbar({
   };
 
   return (
-    <div className="mb-10 flex items-center justify-center gap-5">
-      <div className="flex items-center gap-3">
+    <div className="@container mx-auto mb-10 flex w-full max-w-[864px] flex-wrap items-center justify-center gap-5">
+      <div className="flex shrink-0 items-center gap-3">
         <SortDropdown value={sortOrder} onChange={onChangeSortOrder} />
 
         <div className="flex items-center gap-3">
@@ -396,7 +402,7 @@ export function MemoToolbar({
       <button
         type="button"
         onClick={onCreate}
-        className="bg-secondary-600 flex h-11 w-[76px] items-center justify-center gap-1 rounded-[10px] px-3 text-[14px] leading-6 font-medium tracking-[-0.02em] text-white"
+        className="bg-secondary-600 flex h-11 w-[76px] shrink-0 items-center justify-center gap-1 rounded-[10px] px-3 text-[14px] leading-6 font-medium tracking-[-0.02em] text-white"
       >
         <span className="flex size-6 shrink-0 items-center justify-center">
           <CreateIcon className="size-6" aria-hidden="true" />

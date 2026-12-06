@@ -242,7 +242,7 @@ export function MemoPageView() {
   }, [filteredMemos.length, hasMoreMemos]);
 
   return (
-    <main className="relative flex h-dvh min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+    <main className="relative flex h-dvh min-h-0 min-w-[320px] flex-col overflow-hidden bg-white">
       {errorMessage ? (
         <div
           role="alert"
@@ -261,7 +261,7 @@ export function MemoPageView() {
         </div>
       ) : null}
 
-      <div className="shrink-0 px-[56px] pt-[40px]">
+      <div className="shrink-0 px-6 pt-6 xl:px-[56px] xl:pt-10">
         <MemoToolbar
           filter={filter}
           sortOrder={sortOrder}
@@ -280,7 +280,7 @@ export function MemoPageView() {
       <div
         ref={scrollAreaRef}
         data-page-scroll
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[56px] pb-[80px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-[80px] [scrollbar-width:none] xl:px-[56px] [&::-webkit-scrollbar]:hidden"
       >
         {isLoading ? (
           <section className="mx-auto flex h-[320px] max-w-[1320px] items-center justify-center rounded-[10px] border border-gray-300 bg-white">
@@ -292,7 +292,7 @@ export function MemoPageView() {
           </section>
         ) : (
           <>
-            <section className="mx-auto grid w-fit grid-cols-[repeat(5,240px)] gap-x-8 gap-y-5">
+            <section className="mx-auto grid w-full max-w-[1328px] min-w-[240px] grid-cols-[repeat(auto-fill,240px)] justify-center gap-x-8 gap-y-5">
               {visibleMemos.map((memo) => (
                 <MemoCard
                   key={memo.id}
