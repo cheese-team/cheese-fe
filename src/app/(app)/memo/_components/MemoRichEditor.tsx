@@ -27,6 +27,7 @@ import {
 type MemoRichEditorProps = {
   value: string;
   onChange: (value: string) => void;
+  onDirtyChange?: (hasChanges: boolean) => void;
   children?: ReactNode;
 };
 
@@ -252,7 +253,8 @@ function MemoEditorToolbar({ editor }: { editor: Editor | null }) {
   );
 }
 
-export function MemoRichEditor({ value, onChange, children }: MemoRichEditorProps) {
+export function MemoRichEditor({ value, onChange, onDirtyChange, children }: MemoRichEditorProps) {
+  const initialDocumentRef = useRef<Editor['state']['doc'] | null>(null);
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -279,8 +281,11 @@ export function MemoRichEditor({ value, onChange, children }: MemoRichEditorProp
           'memo-rich-editor min-h-[180px] w-full outline-none text-[16px] font-medium leading-[24px] text-gray-700',
       },
     },
-    onUpdate: ({ editor: currentEditor }) => {
+    onUpdate: ({ editor: currentEditor, transaction }) => {
+      // HTML 직렬화 차이 대신 첫 변경 직전의 문서 구조와 비교한다.
+      initialDocumentRef.current ??= transaction.before;
       onChange(currentEditor.getHTML());
+      onDirtyChange?.(!initialDocumentRef.current.eq(currentEditor.state.doc));
     },
   });
 

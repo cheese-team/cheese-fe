@@ -80,16 +80,33 @@ function MemoEditorModalContent({
 }: MemoEditorModalContentProps) {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [title, setTitle] = useState(memo?.title ?? '');
-  const [content, setContent] = useState(removeContentImages(memo?.content ?? ''));
-  const [color, setColor] = useState<MemoColor | undefined>(memo?.color);
-  const [pinned, setPinned] = useState(Boolean(memo?.pinned));
-  const [imageSrc, setImageSrc] = useState(memo?.imageSrc ?? '');
+  const [initialValues] = useState(() => ({
+    title: memo?.title ?? '',
+    content: removeContentImages(memo?.content ?? ''),
+    color: memo?.color,
+    pinned: Boolean(memo?.pinned),
+    imageSrc: memo?.imageSrc ?? '',
+  }));
+  const [title, setTitle] = useState(initialValues.title);
+  const [content, setContent] = useState(initialValues.content);
+  const [hasContentChanges, setHasContentChanges] = useState(false);
+  const [color, setColor] = useState<MemoColor | undefined>(initialValues.color);
+  const [pinned, setPinned] = useState(initialValues.pinned);
+  const [imageSrc, setImageSrc] = useState(initialValues.imageSrc);
   const [imageFile, setImageFile] = useState<File | undefined>();
   const [requestErrorMessage, setRequestErrorMessage] = useState<string | null>(null);
   const [imageErrorMessage, setImageErrorMessage] = useState<string | null>(null);
   const [isDeleteWarningVisible, setIsDeleteWarningVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const hasChanges =
+    (title.trim() || '제목') !== (initialValues.title.trim() || '제목') ||
+    hasContentChanges ||
+    (color ?? 'gray') !== (initialValues.color ?? 'gray') ||
+    pinned !== initialValues.pinned ||
+    imageSrc !== initialValues.imageSrc ||
+    Boolean(imageFile);
+  const isSaveDisabled = isSubmitting || Boolean(imageErrorMessage) || Boolean(memo && !hasChanges);
 
   const handleBackdropMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || isSubmitting) return;
@@ -127,7 +144,7 @@ function MemoEditorModalContent({
   };
 
   const handleSubmit = async () => {
-    if (isSubmitting || imageErrorMessage) return;
+    if (isSaveDisabled) return;
 
     setIsSubmitting(true);
     setRequestErrorMessage(null);
@@ -217,8 +234,8 @@ function MemoEditorModalContent({
           <button
             type="button"
             onClick={() => void handleSubmit()}
-            disabled={isSubmitting}
-            className="bg-secondary-700 flex h-[44px] w-[104px] items-center justify-center gap-[8px] rounded-[10px] text-[14px] font-medium text-white disabled:cursor-wait disabled:opacity-60"
+            disabled={isSaveDisabled}
+            className="bg-secondary-700 flex h-[44px] w-[104px] items-center justify-center gap-[8px] rounded-[10px] text-[14px] font-medium text-white disabled:cursor-default disabled:opacity-60"
           >
             <CreateIcon className="h-[16px] w-[16px]" aria-hidden="true" />
             {isSubmitting ? '저장 중...' : memo ? '수정하기' : '생성하기'}
@@ -296,7 +313,7 @@ function MemoEditorModalContent({
           </div>
         </div>
 
-        <MemoRichEditor value={content} onChange={setContent}>
+        <MemoRichEditor value={content} onChange={setContent} onDirtyChange={setHasContentChanges}>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
