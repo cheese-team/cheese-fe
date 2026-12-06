@@ -279,6 +279,7 @@ export function MemoPageView() {
 
       <div
         ref={scrollAreaRef}
+        data-page-scroll
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[56px] pb-[80px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {isLoading ? (

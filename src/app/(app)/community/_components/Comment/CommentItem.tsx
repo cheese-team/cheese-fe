@@ -1,7 +1,8 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
 import ProfileImage from '@/components/common/ProfileImage';
+import { PublicProfileCardModal } from '@/components/common/PublicProfile';
 import { Button } from '@/components/common/Button';
 import { Chip } from '@/components/common/Chip';
 
@@ -37,24 +38,46 @@ export default function CommentItem({
   isReplying = false,
   isPostAuthor,
 }: CommentItemProps) {
+  const [profileTrigger, setProfileTrigger] = useState<HTMLButtonElement | null>(null);
+
   const focusEditorOnCloseRef = useRef(false);
   const reportOnCloseRef = useRef(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
+
   const optionClassName = cn(
     dropdownOptionStyle,
     !disabled && dropdownOptionInteractiveStyle,
     'data-[highlighted]:bg-gray-200 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
   );
+
   return (
     <li key={comment.id} className="relative flex items-start gap-3">
-      <div className="p-[5px]">
+      <button
+        type="button"
+        disabled={!comment.author.userId}
+        aria-label={`${comment.author.displayName} 님의 프로필 보기`}
+        aria-haspopup="dialog"
+        onClick={(event) => setProfileTrigger(event.currentTarget)}
+        className="shrink-0 rounded-full p-[5px]"
+      >
         <ProfileImage size={30} src={comment.author.profileImageUrl} />
-      </div>
+      </button>
 
       <div className="flex w-full min-w-0 gap-2.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex items-center gap-2">
-            <h3 className="text-[16px] font-medium wrap-anywhere">{comment.author.displayName}</h3>
+            <h3 className="text-[16px] font-medium wrap-anywhere">
+              <button
+                type="button"
+                disabled={!comment.author.userId}
+                aria-label={`${comment.author.displayName} 님의 프로필 보기`}
+                aria-haspopup="dialog"
+                onClick={(event) => setProfileTrigger(event.currentTarget)}
+                className="text-left"
+              >
+                {comment.author.displayName}
+              </button>
+            </h3>
 
             {isPostAuthor && <Chip className="h-5 bg-green-200">작성자</Chip>}
           </div>
@@ -184,6 +207,13 @@ export default function CommentItem({
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
+
+      <PublicProfileCardModal
+        userId={comment.author.userId}
+        isOpen={profileTrigger !== null}
+        onClose={() => setProfileTrigger(null)}
+        trigger={profileTrigger ?? undefined}
+      />
     </li>
   );
 }

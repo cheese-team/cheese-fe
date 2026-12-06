@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import { usePathname } from 'next/navigation';
 
+import ScrollToTopButton from '@/components/common/ScrollToTopButton';
 import MypageHeaderTitle from './_components/Layout/MypageHeaderTitle';
 import MyPageSidebar from './_components/Layout/MypageSidebar';
 
@@ -10,6 +11,7 @@ export default function MyPageLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
 
   const isMyPageMain = pathname === '/mypage';
+  const isAdminPage = pathname.startsWith('/mypage/admin/');
 
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -24,11 +26,24 @@ export default function MyPageLayout({ children }: { children: React.ReactNode }
           <MyPageSidebar onMenuClick={resetScroll} />
         </aside>
 
-        <div ref={contentRef} className="flex min-w-0 flex-1 flex-col overflow-y-auto p-10">
-          <div className={isMyPageMain ? 'mb-8' : 'mb-5'}>
-            <MypageHeaderTitle />
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <div
+            data-page-scroll
+            ref={contentRef}
+            className="flex min-w-0 flex-1 flex-col overflow-y-auto p-10"
+          >
+            <div className={isMyPageMain ? 'mb-8' : 'mb-5'}>
+              <MypageHeaderTitle />
+            </div>
+            {children}
           </div>
-          {children}
+
+          {isAdminPage && (
+            <ScrollToTopButton
+              scrollContainerSelector="#app-main [data-page-scroll]"
+              className="absolute"
+            />
+          )}
         </div>
       </div>
     </div>

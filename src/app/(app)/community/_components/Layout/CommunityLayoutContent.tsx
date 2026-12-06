@@ -50,6 +50,7 @@ export default function CommunityLayoutContent({ children }: { children: React.R
   return (
     <div className="@container/community min-w-0">
       <div
+        data-page-scroll
         className={cn(
           'flex h-dvh flex-col overflow-y-auto px-4 pt-10 @3xl/community:px-6 @5xl/community:px-10',
           isCommunityListPage || isCommunityDetailPage

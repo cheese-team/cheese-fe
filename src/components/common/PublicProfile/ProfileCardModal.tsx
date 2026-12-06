@@ -63,23 +63,23 @@ export default function ProfileCardModal({
         aria-label={`${name} 님의 프로필`}
         tabIndex={-1}
         // width = 100vw - sidebar (260px) - modal horizontal margins (298px)
-        className="w-[calc(100vw-558px)] max-w-[1362px] min-w-[720px] overflow-hidden rounded-[10px]"
+        className="bg-bg-2 flex max-h-[calc(100dvh-2.5rem)] w-[calc(100vw-558px)] max-w-[1362px] min-w-[720px] flex-col overflow-hidden rounded-[10px] p-2"
       >
-        <div className="max-h-[901px] overflow-auto">
-          <div className="bg-bg-2 flex w-full flex-col gap-6 px-10 py-13">
-            <header className="flex items-center justify-between">
-              <div className="h-[61px]">
-                <h2 className="text-[24px] font-bold">{name} 님의 프로필</h2>
-                <p className="text-[20px] font-medium text-gray-600">
-                  {PROFILE_TYPE_LABEL[profileType]}
-                </p>
-              </div>
+        <header className="flex shrink-0 items-center justify-between px-8 pt-11 pb-6">
+          <div className="h-[61px]">
+            <h2 className="text-[24px] font-bold">{name} 님의 프로필</h2>
+            <p className="text-[20px] font-medium text-gray-600">
+              {PROFILE_TYPE_LABEL[profileType]}
+            </p>
+          </div>
 
-              <button type="button" onClick={onClose} aria-label="프로필 닫기">
-                <CloseIcon className="m-[15px] h-[30px] text-gray-700" />
-              </button>
-            </header>
+          <button type="button" onClick={onClose} aria-label="프로필 닫기">
+            <CloseIcon className="m-[15px] h-[30px] text-gray-700" />
+          </button>
+        </header>
 
+        <div className="min-h-0 overflow-auto overscroll-contain [scrollbar-color:var(--color-gray-400)_transparent]">
+          <div className="px-8 pb-11">
             <div className="overflow-hidden rounded-[10px]">
               <div className={cn('h-25 w-full bg-linear-to-r', gradientClassName)} />
 

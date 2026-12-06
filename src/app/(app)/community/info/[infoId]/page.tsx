@@ -18,6 +18,7 @@ import { useInfoPost } from '@/queries/community/useInfoPost';
 import { useToggleInfoPostLike } from '@/queries/community/useToggleInfoPostLike';
 
 import { shareUrl } from '@/lib/shareUrl';
+import { decodeFileName } from '@/lib/decodeFileName';
 
 import ShareIcon from '@/assets/icons/common/share.svg';
 
@@ -126,7 +127,7 @@ export default function InfoDetailPage() {
                 rel="noopener noreferrer"
                 className="break-all text-gray-950 underline"
               >
-                {infoPost.attachmentFileName}
+                {decodeFileName(infoPost.attachmentFileName || '첨부파일')}
               </a>
             </div>
           </div>
