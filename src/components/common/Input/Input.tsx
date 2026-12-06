@@ -8,6 +8,7 @@ import type { InputProps } from './type';
 
 export default function Input({
   label,
+  helperText,
   errorMessage,
   successMessage,
   rightAddon,
@@ -16,6 +17,7 @@ export default function Input({
   className,
   inputClassName,
   ref,
+  'aria-describedby': ariaDescribedBy,
   ...rest
 }: InputProps) {
   const autoId = useId();
@@ -26,6 +28,15 @@ export default function Input({
   const hasError = !!errorMessage;
   const hasSuccess = !hasError && !!successMessage;
   const messageId = `${inputId}-message`;
+  const helperId = `${inputId}-helper`;
+  const describedBy =
+    [
+      ariaDescribedBy,
+      helperText ? helperId : undefined,
+      hasError || hasSuccess ? messageId : undefined,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <div className="w-full">
@@ -50,7 +61,7 @@ export default function Input({
           ref={ref}
           id={inputId}
           aria-invalid={hasError}
-          aria-describedby={hasError || hasSuccess ? messageId : undefined}
+          aria-describedby={describedBy}
           className={cn(
             'my-[5px] min-w-0 flex-1',
             'border-0 bg-transparent',
@@ -64,6 +75,15 @@ export default function Input({
 
         {rightAddon ? <div className="flex shrink-0 items-center">{rightAddon}</div> : null}
       </div>
+
+      {helperText ? (
+        <p
+          id={helperId}
+          className="mt-2 text-xs leading-[18px] font-medium tracking-[-0.04em] text-gray-600"
+        >
+          {helperText}
+        </p>
+      ) : null}
 
       {/* message (optional) */}
       {(hasError || hasSuccess || showMessageSpace) && (

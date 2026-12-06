@@ -351,6 +351,13 @@ export default function SignupPage() {
               value={verifiedEmail}
               onClick={openVerify}
               placeholder="아이디 (이메일) 입력"
+              helperText={
+                <>
+                  가입 시 등록한 이메일은 기본 연락처로 설정되며, 다른 회원에게 공개됩니다.
+                  <br />
+                  연락처는 가입 후 마이페이지에서 변경할 수 있습니다.
+                </>
+              }
               errorMessage={signupErrors.email}
               successMessage={verifiedEmail ? AUTH_MESSAGE.EMAIL.AVAILABLE : undefined}
               rightAddon={
