@@ -13,6 +13,8 @@ import { CONTACT_METHOD_OPTIONS } from '@/constants/profileOptions';
 
 import type { SelectEditValue } from './types';
 
+const CONTACT_HELPER_TEXT = '설정한 연락처는 다른 회원에게 공개되며, 연락하기 기능에 사용됩니다.';
+
 type SelectEditModalProps = {
   title: string;
   inputLabel: string;
@@ -153,6 +155,7 @@ export default function SelectEditModal({
               setIsVerifyingEmail(false);
             }}
           />
+
           <button
             type="button"
             className="mt-3 text-sm text-gray-700 underline"
@@ -160,6 +163,8 @@ export default function SelectEditModal({
           >
             돌아가기
           </button>
+
+          {hasContactInput && <p className="mt-3 text-xs">{CONTACT_HELPER_TEXT}</p>}
         </>
       ) : (
         <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -185,6 +190,7 @@ export default function SelectEditModal({
               required
               label="연락용 이메일"
               placeholder="연락용 이메일 입력"
+              aria-describedby={`${formId}-contact-helper`}
               className="h-10 px-2"
               value={email}
               disabled={isDisabled}
@@ -208,6 +214,7 @@ export default function SelectEditModal({
             <Input
               label={`${selectedValue} URL`}
               placeholder={`${selectedValue} URL 입력`}
+              aria-describedby={`${formId}-contact-helper`}
               className="h-10 px-2"
               value={url}
               disabled={isDisabled}
@@ -217,6 +224,12 @@ export default function SelectEditModal({
                 setUrlError(undefined);
               }}
             />
+          )}
+
+          {(isEmailSelected || hasUrlInput) && (
+            <p id={`${formId}-contact-helper`} className="text-xs">
+              {CONTACT_HELPER_TEXT}
+            </p>
           )}
         </form>
       )}

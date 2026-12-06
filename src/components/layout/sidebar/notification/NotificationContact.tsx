@@ -4,7 +4,10 @@ import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getPublicProfileContactHref } from '@/components/common/PublicProfile/publicProfileModel';
+
 import { CONTACT_METHOD_OPTIONS } from '@/constants/profileOptions';
+
+import { maskEmail } from '@/lib/maskEmail';
 
 import { ApiError } from '@/api/client';
 import { publicProfileOptions } from '@/queries/profile/publicProfileQueryOptions';
@@ -76,7 +79,9 @@ export function NotificationContact({
         aria-label={`연락하기: ${label}`}
         className="focus-visible:outline-secondary-600 break-all text-gray-700 underline focus-visible:outline-2"
       >
-        {senderProfile.contactMethod === 'email' ? senderProfile.email : senderProfile.contactUrl}
+        {senderProfile.contactMethod === 'email'
+          ? maskEmail(senderProfile.email)
+          : senderProfile.contactUrl}
       </a>
     </div>
   );

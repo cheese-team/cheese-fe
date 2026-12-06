@@ -7,6 +7,7 @@ import { Button } from '@/components/common/Button';
 import ProfileCardItem from './ProfileCardItem';
 
 import { cn } from '@/lib/cn';
+import { maskEmail } from '@/lib/maskEmail';
 
 import CloseIcon from '@/assets/icons/common/close.svg';
 import ContactIcon from '@/assets/icons/common/contact.svg';
@@ -93,7 +94,7 @@ export default function ProfileCardModal({
 
                     <div className="flex flex-col gap-3 font-medium">
                       <span className="text-[20px]">{name}</span>
-                      <span className="text-gray-600">{email}</span>
+                      <span className="text-gray-600">{maskEmail(email)}</span>
                     </div>
                   </div>
 
