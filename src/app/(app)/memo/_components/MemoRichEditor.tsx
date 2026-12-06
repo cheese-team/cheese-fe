@@ -256,8 +256,15 @@ function MemoEditorToolbar({ editor }: { editor: Editor | null }) {
 export function MemoRichEditor({ value, onChange, onDirtyChange, children }: MemoRichEditorProps) {
   const initialDocumentRef = useRef<Editor['state']['doc'] | null>(null);
   const editor = useEditor({
+    // 입력한 기호가 목록이나 제목으로 자동 변환되지 않도록 한다.
+    enableInputRules: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        link: false,
+        underline: false,
+        // 기존 목록 뒤의 자동 문단 추가를 사용자 변경으로 감지하지 않도록 한다.
+        trailingNode: false,
+      }),
       Underline,
       TextStyle,
       Color,
@@ -277,8 +284,10 @@ export function MemoRichEditor({ value, onChange, onDirtyChange, children }: Mem
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        class:
+        class: cn(
           'memo-rich-editor min-h-[180px] w-full wrap-anywhere outline-none text-[16px] font-medium leading-[24px] text-gray-700',
+          '[&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6',
+        ),
       },
     },
     onUpdate: ({ editor: currentEditor, transaction }) => {
