@@ -58,7 +58,7 @@ export function getMe() {
   });
 }
 
-export async function getMeFromServer(cookie: string) {
+export async function getMeFromServer(cookie: string, signal?: AbortSignal) {
   const apiBaseUrl = process.env.API_BASE_URL;
 
   if (!apiBaseUrl) {
@@ -68,6 +68,7 @@ export async function getMeFromServer(cookie: string) {
   const response = await fetch(`${apiBaseUrl}/api/auth/me`, {
     method: 'GET',
     cache: 'no-store',
+    signal,
     headers: {
       Accept: 'application/json',
       Cookie: cookie,
