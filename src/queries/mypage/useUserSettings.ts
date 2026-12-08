@@ -14,9 +14,11 @@ export function useUpdateStartPage() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateStartPage,
-    onSuccess: async (settings) => {
-      await queryClient.cancelQueries({ queryKey: mypageQueryKeys.settings() });
-      queryClient.setQueryData(mypageQueryKeys.settings(), settings);
+    onSuccess: () => {
+      return queryClient.invalidateQueries({
+        queryKey: mypageQueryKeys.settings(),
+        exact: true,
+      });
     },
   });
 }
