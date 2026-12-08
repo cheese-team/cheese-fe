@@ -106,7 +106,7 @@ export default function ProblemSideToc({
   return (
     <aside
       className={cn(
-        'bg-bg-white fixed top-[80px] right-0 z-30 flex h-[calc(100dvh-80px)] w-[388px] flex-col px-[32px] py-[32px] shadow-[-16px_0_40px_rgb(0_0_0_/_0.08)] transition-transform duration-200',
+        'bg-bg-white fixed top-[80px] right-0 z-30 flex h-[calc(100cqh-80px)] w-[388px] flex-col px-[32px] py-[32px] shadow-[-16px_0_40px_rgb(0_0_0_/_0.08)] transition-transform duration-200',
         isOpen ? 'translate-x-0' : 'translate-x-full',
       )}
       aria-hidden={!isOpen}

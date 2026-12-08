@@ -22,7 +22,7 @@ export default function ProblemQuestionView({
 
   if (controller.status === 'loading') {
     return (
-      <main className="bg-bg-1 flex min-h-dvh items-center justify-center text-[16px] font-medium text-gray-600">
+      <main className="bg-bg-1 flex min-h-[100cqh] items-center justify-center text-[16px] font-medium text-gray-600">
         문제를 불러오는 중입니다.
       </main>
     );
@@ -30,7 +30,7 @@ export default function ProblemQuestionView({
 
   if (controller.status === 'error') {
     return (
-      <main className="bg-bg-1 flex min-h-dvh flex-col items-center justify-center gap-4 text-[16px] font-medium text-gray-600">
+      <main className="bg-bg-1 flex min-h-[100cqh] flex-col items-center justify-center gap-4 text-[16px] font-medium text-gray-600">
         <p role="alert">{controller.errorMessage}</p>
         <button
           type="button"
@@ -45,7 +45,7 @@ export default function ProblemQuestionView({
 
   if (controller.status === 'not-in-set') {
     return (
-      <main className="bg-bg-1 flex min-h-dvh items-center justify-center text-[16px] font-medium text-gray-600">
+      <main className="bg-bg-1 flex min-h-[100cqh] items-center justify-center text-[16px] font-medium text-gray-600">
         문제집에 포함되지 않은 문제입니다.
       </main>
     );
@@ -54,7 +54,7 @@ export default function ProblemQuestionView({
   const { question } = controller;
 
   return (
-    <main className="bg-bg-1 min-h-dvh">
+    <main className="bg-bg-1 min-h-[100cqh]">
       <ProblemSolvingHeader
         title={
           isReviewMode
@@ -69,7 +69,7 @@ export default function ProblemQuestionView({
         onMenuClick={controller.handleOpenToc}
       />
 
-      <div className="flex min-h-[calc(100dvh-80px)] items-center justify-center py-[60px]">
+      <div className="flex min-h-[calc(100cqh-80px)] items-center justify-center py-[60px]">
         {controller.isHydrated && (
           <ProblemQuestionCard
             key={`${question.id}:${isReviewMode}`}

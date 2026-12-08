@@ -16,6 +16,7 @@ type SettingItemProps = {
   buttonIconPosition?: 'left' | 'right';
   buttonText?: string;
   buttonClassName?: string;
+  disabled?: boolean;
   onClick?: () => void;
 };
 
@@ -30,6 +31,7 @@ export default function SettingItem({
   buttonIconPosition = 'left',
   buttonText,
   buttonClassName,
+  disabled,
   onClick,
 }: SettingItemProps) {
   const hasDocument = Boolean(document?.fileUrl || document?.url);
@@ -70,6 +72,7 @@ export default function SettingItem({
         size={38}
         paddingX={8}
         className={cn('gap-1 tracking-[-0.02em]', buttonClassName)}
+        disabled={disabled}
         onClick={onClick}
       >
         {buttonIcon && buttonIconPosition === 'left' && (

@@ -38,7 +38,7 @@ export default function ProblemSetIntroView({ problemSetId }: ProblemSetIntroVie
 
   if (isLoading) {
     return (
-      <main className="bg-bg-1 flex min-h-dvh items-center justify-center text-[16px] font-medium text-gray-600">
+      <main className="bg-bg-1 flex min-h-[100cqh] items-center justify-center text-[16px] font-medium text-gray-600">
         문제집을 불러오는 중입니다.
       </main>
     );
@@ -46,7 +46,7 @@ export default function ProblemSetIntroView({ problemSetId }: ProblemSetIntroVie
 
   if (!detail || error) {
     return (
-      <main className="bg-bg-1 flex min-h-dvh flex-col items-center justify-center gap-4 text-[16px] font-medium text-gray-600">
+      <main className="bg-bg-1 flex min-h-[100cqh] flex-col items-center justify-center gap-4 text-[16px] font-medium text-gray-600">
         <p role="alert">{error instanceof Error ? error.message : '문제집을 찾을 수 없습니다.'}</p>
         <button
           type="button"
@@ -93,7 +93,7 @@ export default function ProblemSetIntroView({ problemSetId }: ProblemSetIntroVie
   };
 
   return (
-    <main className="bg-bg-1 min-h-dvh">
+    <main className="bg-bg-1 min-h-[100cqh]">
       <ProblemSolvingHeader
         title="문제풀이 홈으로 나가기"
         backHref="/problem"
@@ -105,7 +105,7 @@ export default function ProblemSetIntroView({ problemSetId }: ProblemSetIntroVie
         }}
       />
 
-      <div className="h-[calc(100dvh-80px)] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="h-[calc(100cqh-80px)] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="mx-auto w-[1060px] pt-[28px] pb-[68px]">
           <ProblemSetSummaryCard
             problemSetId={problemSetId}

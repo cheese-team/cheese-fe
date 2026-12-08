@@ -9,6 +9,19 @@ export type LoginRequest = {
   password: string;
 };
 
+export function getDemoStatus(signal?: AbortSignal) {
+  return apiClient<{ isDemo: boolean }>('/backend-api/auth/demo-status', {
+    signal,
+    cache: 'no-store',
+  });
+}
+export function loginDemo(data: { profileType: ProfileType }) {
+  return apiClient<{ success: boolean }>('/backend-api/auth/demo-login', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
 export type AuthUser = {
   id: string;
   email: string;
