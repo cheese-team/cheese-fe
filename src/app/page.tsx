@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { getMeFromServer } from '@/api/auth.api';
 import { ApiError } from '@/api/client';
+import { getStartPageFromServer } from '@/api/settings.server';
 
 import { LandingPage } from './_components/landing/LandingPage';
 
@@ -36,5 +37,5 @@ export default async function Home() {
     throw error;
   }
 
-  redirect('/dashboard');
+  redirect(await getStartPageFromServer(cookie));
 }

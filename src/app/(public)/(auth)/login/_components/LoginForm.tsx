@@ -30,7 +30,9 @@ export default function LoginForm({ personal, company }: { personal: boolean; co
     setDemoError('');
     try {
       await login({ profileType: selected });
-      router.push('/dashboard');
+      router.push(
+        `/auth/complete${searchParams.get('next') ? `?next=${encodeURIComponent(searchParams.get('next') ?? '')}` : ''}`,
+      );
     } catch {
       setDemoError('체험 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.');
       lock.current = false;
@@ -72,7 +74,9 @@ export default function LoginForm({ personal, company }: { personal: boolean; co
 
     try {
       await login(loginData);
-      router.push('/dashboard');
+      router.push(
+        `/auth/complete${searchParams.get('next') ? `?next=${encodeURIComponent(searchParams.get('next') ?? '')}` : ''}`,
+      );
     } catch {
       setLoginError(AUTH_MESSAGE.LOGIN.INVALID);
       lock.current = false;

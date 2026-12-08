@@ -1,7 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { getLoginDestination } from '@/lib/startPage';
 
 import { Input, InputActionButton } from '@/components/common/Input';
 import { Button } from '@/components/common/Button';
@@ -36,6 +38,8 @@ type SignupErrors = {
 
 export default function OAuthSignupPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
 
   const [isSessionExpired, setIsSessionExpired] = useState(false);
 
@@ -60,11 +64,15 @@ export default function OAuthSignupPage() {
   const emailRef = useRef<HTMLInputElement>(null);
 
   const {
+    mutateAsync: signup,
+    isPending: isSignupPending,
+    isSuccess: isSignupSuccess,
+  } = useOAuthSignup();
+  const {
     data: oauthSession,
     isPending: isSessionPending,
     isError: isSessionError,
-  } = useOAuthSignupSession();
-  const { mutateAsync: signup, isPending: isSignupPending } = useOAuthSignup();
+  } = useOAuthSignupSession(!isSignupPending && !isSignupSuccess && !isDoneOpen);
   const { mutateAsync: checkNickname } = useCheckNickname();
 
   const openVerify = () => setIsVerifyOpen(true);
@@ -170,8 +178,9 @@ export default function OAuthSignupPage() {
   };
 
   const handleSignupComplete = () => {
-    setIsDoneOpen(false);
-    router.replace('/dashboard');
+    queryClient.clear();
+    const next = getLoginDestination(searchParams.get('next'));
+    router.replace(next ? `/auth/complete?next=${encodeURIComponent(next)}` : '/auth/complete');
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -228,6 +237,18 @@ export default function OAuthSignupPage() {
       }));
     }
   };
+
+  if (isDoneOpen) {
+    return (
+      <AuthConfirmModal
+        isOpen
+        title="회원가입 완료"
+        description="치즈에 오신 것을 환영합니다!"
+        primaryText="시작하기"
+        onPrimaryClick={handleSignupComplete}
+      />
+    );
+  }
 
   if (isSessionPending) {
     return <p>회원가입 정보를 불러오는 중입니다</p>;
@@ -425,14 +446,6 @@ export default function OAuthSignupPage() {
 
         <TermsModal isOpen={isTermsOpen} onClose={closeTerms} />
       </div>
-
-      <AuthConfirmModal
-        isOpen={isDoneOpen}
-        title="회원가입 완료"
-        description={'치즈에 오신 것을 환영합니다!'}
-        primaryText="시작하기"
-        onPrimaryClick={handleSignupComplete}
-      />
     </>
   );
 }

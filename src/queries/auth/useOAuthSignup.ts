@@ -1,7 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { signupWithOAuth } from '@/api/auth.api';
-
 import { authQueryKeys } from './authQueryKeys';
 
 export function useOAuthSignup() {
@@ -9,9 +8,10 @@ export function useOAuthSignup() {
 
   return useMutation({
     mutationFn: signupWithOAuth,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: authQueryKeys.me(),
+    onSuccess: () => {
+      // 완료 화면이 사용하는 일회성 가입 세션은 이동 전까지 보존한다.
+      queryClient.removeQueries({
+        predicate: (query) => query.queryHash !== hashKey(authQueryKeys.oauthSignupSession()),
       });
     },
   });

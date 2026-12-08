@@ -2,6 +2,7 @@ import type { BookmarkListParams, BookmarkType, ApplicationsParams } from '@/api
 
 export const mypageQueryKeys = {
   all: ['mypage'] as const,
+  settings: () => [...mypageQueryKeys.all, 'settings'] as const,
 
   user: () => [...mypageQueryKeys.all, 'user'] as const,
 

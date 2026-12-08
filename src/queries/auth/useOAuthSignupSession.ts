@@ -4,10 +4,11 @@ import { getOAuthSignupSession } from '@/api/auth.api';
 
 import { authQueryKeys } from './authQueryKeys';
 
-export function useOAuthSignupSession() {
+export function useOAuthSignupSession(enabled = true) {
   return useQuery({
     queryKey: authQueryKeys.oauthSignupSession(),
     queryFn: getOAuthSignupSession,
+    enabled,
     retry: false,
     refetchOnWindowFocus: false,
   });

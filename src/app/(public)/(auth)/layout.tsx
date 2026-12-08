@@ -24,7 +24,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   }
 
   if (isAuthenticated) {
-    redirect('/dashboard');
+    redirect('/auth/complete');
   }
 
   return <AuthCard>{children}</AuthCard>;
