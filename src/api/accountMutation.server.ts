@@ -16,9 +16,16 @@ export async function forwardAccountRequest(request: Request, path: string, guar
         .split(';')
         .some((value) => value.trim().startsWith('cheese_access_token='));
       if (!isPasswordReset || hasSession) {
-        const user = await getMeFromServer(cookie, AbortSignal.timeout(10000));
-        if (isDemoEmail(user.account.email)) {
-          throw new ApiError('공유 체험 계정은 탈퇴 및 비밀번호 변경을 이용할 수 없습니다.', 403);
+        try {
+          const user = await getMeFromServer(cookie, AbortSignal.timeout(10000));
+          if (isDemoEmail(user.account.email)) {
+            throw new ApiError('공유 체험 계정은 탈퇴 및 비밀번호 변경을 이용할 수 없습니다.', 403);
+          }
+        } catch (error) {
+          // 재설정은 만료된 인증 쿠키가 있어도 이메일 검증을 계속 진행한다.
+          if (!(isPasswordReset && error instanceof ApiError && error.status === 401)) {
+            throw error;
+          }
         }
       }
       if (isPasswordReset) {
