@@ -132,7 +132,7 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
   };
 
   return (
-    <main className="bg-bg-1 min-h-[100cqh]">
+    <main className="bg-bg-1 relative flex h-[100cqh] min-h-0 flex-col overflow-clip">
       <ProblemSolvingHeader
         title="문제풀이 홈으로 나가기"
         backHref="/problem"
@@ -144,7 +144,7 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
         }}
       />
 
-      <div className="h-[calc(100cqh-80px)] overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-[1060px] pt-[28px] pb-[46px]">
           <ProblemSetSummaryCard
             problemSetId={problemSetId}

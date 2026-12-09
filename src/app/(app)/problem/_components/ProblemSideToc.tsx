@@ -1,3 +1,5 @@
+'use client';
+
 import Link from 'next/link';
 
 import ArrowIcon from '@/assets/icons/common/arrow.svg';
@@ -106,10 +108,11 @@ export default function ProblemSideToc({
   return (
     <aside
       className={cn(
-        'bg-bg-white fixed top-[80px] right-0 z-30 flex h-[calc(100cqh-80px)] w-[388px] flex-col px-[32px] py-[32px] shadow-[-16px_0_40px_rgb(0_0_0_/_0.08)] transition-transform duration-200',
+        'bg-bg-white absolute top-[80px] right-0 bottom-0 z-30 flex w-[388px] max-w-full flex-col px-[32px] py-[32px] shadow-[-16px_0_40px_rgb(0_0_0_/_0.08)] transition-transform duration-200',
         isOpen ? 'translate-x-0' : 'translate-x-full',
       )}
       aria-hidden={!isOpen}
+      inert={!isOpen}
     >
       <div className="flex h-[30px] items-center justify-between">
         <h2 className="text-[20px] leading-[30px] font-bold text-gray-950">목차</h2>
@@ -126,7 +129,7 @@ export default function ProblemSideToc({
 
       <div className="mt-[20px] h-px w-full bg-gray-300" />
 
-      <nav className="mt-[12px] flex-1 overflow-y-auto">
+      <nav className="mt-[12px] min-h-0 flex-1 overflow-y-auto">
         <ul className="flex flex-col gap-[20px]">
           {questions.map((question) => (
             <li key={question.id} className="flex h-[46px] items-center justify-between gap-[12px]">

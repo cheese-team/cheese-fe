@@ -54,7 +54,7 @@ export default function ProblemQuestionView({
   const { question } = controller;
 
   return (
-    <main className="bg-bg-1 min-h-[100cqh]">
+    <main className="bg-bg-1 relative flex h-[100cqh] min-h-0 flex-col overflow-clip">
       <ProblemSolvingHeader
         title={
           isReviewMode
@@ -69,24 +69,26 @@ export default function ProblemQuestionView({
         onMenuClick={controller.handleOpenToc}
       />
 
-      <div className="flex min-h-[calc(100cqh-80px)] items-center justify-center py-[60px]">
-        {controller.isHydrated && (
-          <ProblemQuestionCard
-            key={`${question.id}:${isReviewMode}`}
-            question={question}
-            attempt={controller.attempt}
-            isLastQuestion={controller.isLastQuestion}
-            isReviewMode={isReviewMode}
-            isBusy={controller.isBusy}
-            isSubmitting={controller.isSubmitting}
-            isRetrying={controller.isRetrying}
-            onDraftChange={controller.handleDraftChange}
-            onSubmitAnswer={controller.handleSubmitAnswer}
-            onSelfCheck={controller.handleSelfCheck}
-            onRetry={controller.handleRetry}
-            onNext={controller.handleNext}
-          />
-        )}
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex min-h-full items-center justify-center py-[60px]">
+          {controller.isHydrated && (
+            <ProblemQuestionCard
+              key={`${question.id}:${isReviewMode}`}
+              question={question}
+              attempt={controller.attempt}
+              isLastQuestion={controller.isLastQuestion}
+              isReviewMode={isReviewMode}
+              isBusy={controller.isBusy}
+              isSubmitting={controller.isSubmitting}
+              isRetrying={controller.isRetrying}
+              onDraftChange={controller.handleDraftChange}
+              onSubmitAnswer={controller.handleSubmitAnswer}
+              onSelfCheck={controller.handleSelfCheck}
+              onRetry={controller.handleRetry}
+              onNext={controller.handleNext}
+            />
+          )}
+        </div>
       </div>
 
       <ProblemSideToc
