@@ -20,6 +20,7 @@ import SeparatorIcon from '@/assets/icons/common/separator-vertival.svg';
 
 export default function LoginForm({ personal, company }: { personal: boolean; company: boolean }) {
   const [selected, setSelected] = useState<'personal' | 'company'>();
+  const demoTriggerRef = useRef<HTMLButtonElement | null>(null);
   const lock = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [demoError, setDemoError] = useState('');
@@ -49,6 +50,15 @@ export default function LoginForm({ personal, company }: { personal: boolean; co
 
   const oauthError = searchParams.get('oauthError');
   const provider = searchParams.get('provider');
+
+  useEffect(() => {
+    if (selected || lock.current) return;
+
+    // 모달 DOM이 제거된 뒤, 모달을 열었던 버튼으로 포커스를 돌린다.
+    const trigger = demoTriggerRef.current;
+    demoTriggerRef.current = null;
+    if (trigger?.isConnected) trigger.focus();
+  }, [selected]);
 
   useEffect(() => {
     if (oauthError !== 'USE_EMAIL_LOGIN' || provider !== 'email') return;
@@ -174,7 +184,8 @@ export default function LoginForm({ personal, company }: { personal: boolean; co
             <Button
               variant="outline"
               disabled={isSubmitting}
-              onClick={() => {
+              onClick={(event) => {
+                demoTriggerRef.current = event.currentTarget;
                 setDemoError('');
                 setSelected('personal');
               }}
@@ -186,7 +197,8 @@ export default function LoginForm({ personal, company }: { personal: boolean; co
             <Button
               variant="outline"
               disabled={isSubmitting}
-              onClick={() => {
+              onClick={(event) => {
+                demoTriggerRef.current = event.currentTarget;
                 setDemoError('');
                 setSelected('company');
               }}
