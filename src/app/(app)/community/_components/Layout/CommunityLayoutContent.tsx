@@ -52,7 +52,7 @@ export default function CommunityLayoutContent({ children }: { children: React.R
       <div
         data-page-scroll
         className={cn(
-          'flex h-dvh flex-col overflow-y-auto px-4 pt-10 @3xl/community:px-6 @5xl/community:px-10',
+          'flex h-[100cqh] flex-col overflow-y-auto px-4 pt-10 @3xl/community:px-6 @5xl/community:px-10',
           isCommunityListPage || isCommunityDetailPage
             ? '[scrollbar-gutter:stable]'
             : '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',

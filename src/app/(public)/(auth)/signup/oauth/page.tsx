@@ -1,7 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { getLoginDestination } from '@/lib/startPage';
 
 import { Input, InputActionButton } from '@/components/common/Input';
 import { Button } from '@/components/common/Button';
@@ -36,6 +38,8 @@ type SignupErrors = {
 
 export default function OAuthSignupPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
 
   const [isSessionExpired, setIsSessionExpired] = useState(false);
 
@@ -60,12 +64,18 @@ export default function OAuthSignupPage() {
   const emailRef = useRef<HTMLInputElement>(null);
 
   const {
+    mutateAsync: signup,
+    isPending: isSignupPending,
+    isSuccess: isSignupSuccess,
+  } = useOAuthSignup();
+  const {
     data: oauthSession,
     isPending: isSessionPending,
-    isError: isSessionError,
-  } = useOAuthSignupSession();
-  const { mutateAsync: signup, isPending: isSignupPending } = useOAuthSignup();
+    error: sessionError,
+  } = useOAuthSignupSession(!isSignupPending && !isSignupSuccess && !isDoneOpen);
   const { mutateAsync: checkNickname } = useCheckNickname();
+  const hasExpiredSession =
+    isSessionExpired || (sessionError instanceof ApiError && sessionError.status === 401);
 
   const openVerify = () => setIsVerifyOpen(true);
   const closeVerify = () => setIsVerifyOpen(false);
@@ -170,14 +180,15 @@ export default function OAuthSignupPage() {
   };
 
   const handleSignupComplete = () => {
-    setIsDoneOpen(false);
-    router.replace('/dashboard');
+    queryClient.clear();
+    const next = getLoginDestination(searchParams.get('next'));
+    router.replace(next ? `/auth/complete?next=${encodeURIComponent(next)}` : '/auth/complete');
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (isSignupPending || isSessionExpired || !oauthSession || !termsAgreed) return;
+    if (isSignupPending || hasExpiredSession || !oauthSession || !termsAgreed) return;
 
     const nextErrors: SignupErrors = {
       profileType: profileType ? undefined : '프로필 타입을 선택해 주세요',
@@ -229,11 +240,24 @@ export default function OAuthSignupPage() {
     }
   };
 
+  if (isDoneOpen) {
+    return (
+      <AuthConfirmModal
+        isOpen
+        title="회원가입 완료"
+        description="치즈에 오신 것을 환영합니다!"
+        primaryText="시작하기"
+        onPrimaryClick={handleSignupComplete}
+      />
+    );
+  }
+
   if (isSessionPending) {
     return <p>회원가입 정보를 불러오는 중입니다</p>;
   }
 
-  if (isSessionError || !oauthSession || isSessionExpired) {
+  // 캐시가 있는 일시적인 재조회 실패는 입력 중인 폼과 재시도를 막지 않는다.
+  if (!oauthSession || hasExpiredSession) {
     return (
       <div className="flex flex-col gap-10">
         <div className="text-center text-[20px] font-medium">
@@ -425,14 +449,6 @@ export default function OAuthSignupPage() {
 
         <TermsModal isOpen={isTermsOpen} onClose={closeTerms} />
       </div>
-
-      <AuthConfirmModal
-        isOpen={isDoneOpen}
-        title="회원가입 완료"
-        description={'치즈에 오신 것을 환영합니다!'}
-        primaryText="시작하기"
-        onPrimaryClick={handleSignupComplete}
-      />
     </>
   );
 }

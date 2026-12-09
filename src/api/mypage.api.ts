@@ -1,8 +1,31 @@
 import { apiClient } from '@/api/client';
+
+import type { StartPage } from '@/lib/startPage';
 import type { GroupPost, JobPost, InfoPost } from '@/types/community/community';
 import type { ApplicationSort } from '@/app/(app)/(no-memo)/mypage/applications/_constants/applications';
-
 import type { PersonalProfile, Mypage, CompanyProfile, AccountSettings } from '@/types/profile';
+
+export type UserSettings = {
+  theme: 'system';
+  language: 'ko';
+  startPage: StartPage;
+  cookieConsent: 'all' | 'essentialOnly';
+};
+
+export function getUserSettings(signal?: AbortSignal) {
+  return apiClient<UserSettings>('/backend-api/mypage/settings', {
+    method: 'GET',
+    cache: 'no-store',
+    signal,
+  });
+}
+
+export function updateStartPage(startPage: StartPage) {
+  return apiClient<UserSettings>('/backend-api/mypage/settings', {
+    method: 'PATCH',
+    body: JSON.stringify({ startPage }),
+  });
+}
 
 export async function getMypage(signal?: AbortSignal) {
   return apiClient<Mypage>('/backend-api/mypage', {

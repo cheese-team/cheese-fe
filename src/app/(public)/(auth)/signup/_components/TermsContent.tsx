@@ -151,8 +151,7 @@ export default function TermsContent() {
 
       <section>
         <h2>부칙</h2>
-        {/* TODO: 정식 배포일자로 수정 */}
-        <p className="pl-[3px]">본 약관은 2026년 1월 30일부터 시행합니다.</p>
+        <p className="pl-[3px]">본 약관은 2026년 12월 7일부터 시행합니다.</p>
       </section>
     </article>
   );

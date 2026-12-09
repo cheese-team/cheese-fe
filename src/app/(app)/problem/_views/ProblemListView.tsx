@@ -116,7 +116,7 @@ function ProblemListView() {
       <div
         ref={scrollAreaRef}
         data-page-scroll
-        className="h-dvh min-h-0 overflow-y-auto overscroll-contain px-10 pt-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="h-[100cqh] min-h-0 overflow-y-auto overscroll-contain px-10 pt-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <section className="mx-auto mb-8 flex w-full max-w-[1100px] flex-col gap-8 pb-[100px]">
           <div className="flex flex-col gap-5">
