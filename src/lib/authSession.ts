@@ -2,9 +2,12 @@
 export const AUTH_SESSION_COOKIE = 'cheese_session_revision';
 export const AUTH_SESSION_EVENT = 'cheese:session-changed';
 
-export function getAuthSessionRevision() {
+export function getAuthSessionRevision(cookie = document.cookie) {
   return (
-    document.cookie.split('; ').find((cookie) => cookie.startsWith(`${AUTH_SESSION_COOKIE}=`)) ?? ''
+    cookie
+      .split(';')
+      .map((value) => value.trim())
+      .find((value) => value.startsWith(`${AUTH_SESSION_COOKIE}=`)) ?? ''
   );
 }
 

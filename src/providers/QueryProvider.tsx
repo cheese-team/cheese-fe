@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
@@ -10,9 +10,12 @@ import type { ReactNode } from 'react';
 
 type QueryProviderProps = {
   children: ReactNode;
+  initialSessionRevision: string;
 };
 
-export default function QueryProvider({ children }: QueryProviderProps) {
+export default function QueryProvider({ children, initialSessionRevision }: QueryProviderProps) {
+  const revisionRef = useRef(initialSessionRevision);
+  const reloadingRef = useRef(false);
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -31,14 +34,12 @@ export default function QueryProvider({ children }: QueryProviderProps) {
   );
 
   useEffect(() => {
-    let revision = getAuthSessionRevision();
-    let reloading = false;
     const onLocalChange = () => {
-      revision = getAuthSessionRevision();
+      revisionRef.current = getAuthSessionRevision();
     };
     const checkSession = () => {
-      if (reloading || revision === getAuthSessionRevision()) return;
-      reloading = true;
+      if (reloadingRef.current || revisionRef.current === getAuthSessionRevision()) return;
+      reloadingRef.current = true;
       queryClient.clear();
       // 서버 인증과 이전 계정의 폼/모달 상태도 함께 초기화한다.
       window.location.reload();
@@ -52,6 +53,7 @@ export default function QueryProvider({ children }: QueryProviderProps) {
     window.addEventListener('focus', checkSession);
     window.addEventListener('pageshow', checkSession);
     document.addEventListener('visibilitychange', checkSession);
+    checkSession();
     return () => {
       window.clearInterval(interval);
       channel?.close();
