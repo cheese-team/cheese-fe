@@ -1,3 +1,4 @@
+import { notifyAuthSessionChanged } from '@/lib/authSession';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { deleteMe } from '@/api/auth.api';
@@ -8,6 +9,7 @@ export function useDeleteMe() {
   return useMutation({
     mutationFn: deleteMe,
     onSuccess: () => {
+      notifyAuthSessionChanged();
       queryClient.clear();
     },
   });

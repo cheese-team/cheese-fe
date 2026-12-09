@@ -1,3 +1,4 @@
+import { AUTH_SESSION_COOKIE } from '@/lib/authSession';
 import type { NextRequest } from 'next/server';
 import { continueOAuthFromServer } from '@/api/oauth.server';
 
@@ -17,6 +18,10 @@ export async function GET(request: NextRequest) {
             target.pathname = '/auth/complete';
           }
           destination = target;
+          headers.append(
+            'Set-Cookie',
+            AUTH_SESSION_COOKIE + '=' + crypto.randomUUID() + '; Path=/; SameSite=Lax',
+          );
           upstream.headers.getSetCookie().forEach((cookie) => headers.append('Set-Cookie', cookie));
         }
       }

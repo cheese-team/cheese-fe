@@ -16,8 +16,7 @@ type AccountSettingsProps = {
 export default function AccountSettings({ profile, onOpenModal }: AccountSettingsProps) {
   const router = useRouter();
   const { data: demo, isPending, isError, isFetching, refetch } = useDemoStatus();
-  // 이미 확인한 일반 계정은 백그라운드 갱신 실패만으로 제한하지 않는다.
-  const restricted = demo?.isDemo ?? true;
+  const restricted = isError || isFetching || demo?.isDemo !== false;
 
   const accountItems = getAccountItems(profile);
 
@@ -39,7 +38,7 @@ export default function AccountSettings({ profile, onOpenModal }: AccountSetting
         <div role="alert" className="mt-3 text-sm text-gray-700">
           <p>
             {demo
-              ? '계정 정보 갱신에 실패했습니다. 마지막으로 확인한 계정 상태를 유지합니다.'
+              ? '계정 정보 갱신에 실패했습니다. 다시 확인하기 전까지 탈퇴와 비밀번호 변경을 제한합니다.'
               : '계정 유형을 확인하지 못했습니다. 확인 전까지 탈퇴와 비밀번호 변경을 잠시 제한합니다.'}
           </p>
           <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>

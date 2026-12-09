@@ -1,3 +1,4 @@
+import { notifyAuthSessionChanged } from '@/lib/authSession';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { login, loginDemo } from '@/api/auth.api';
@@ -11,6 +12,7 @@ export function useLogin() {
       return login(data);
     },
     onSuccess: () => {
+      notifyAuthSessionChanged();
       queryClient.clear();
     },
   });
