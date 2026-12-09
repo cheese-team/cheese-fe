@@ -21,6 +21,7 @@ import SeparatorIcon from '@/assets/icons/common/separator-vertival.svg';
 export default function LoginForm({ personal, company }: { personal: boolean; company: boolean }) {
   const [selected, setSelected] = useState<'personal' | 'company'>();
   const demoTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const demoModalRef = useRef<HTMLDivElement | null>(null);
   const lock = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [demoError, setDemoError] = useState('');
@@ -59,6 +60,17 @@ export default function LoginForm({ personal, company }: { personal: boolean; co
     demoTriggerRef.current = null;
     if (trigger?.isConnected) trigger.focus();
   }, [selected]);
+
+  useEffect(() => {
+    const modal = demoModalRef.current;
+    if (!selected || !modal) return;
+
+    if (isSubmitting) {
+      modal.focus();
+    } else if (demoError) {
+      modal.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    }
+  }, [selected, isSubmitting, demoError]);
 
   useEffect(() => {
     if (oauthError !== 'USE_EMAIL_LOGIN' || provider !== 'email') return;
@@ -217,6 +229,8 @@ export default function LoginForm({ personal, company }: { personal: boolean; co
         }}
       >
         <div
+          ref={demoModalRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="demo-title"
@@ -224,9 +238,17 @@ export default function LoginForm({ personal, company }: { personal: boolean; co
             if (event.key !== 'Tab') return;
             const buttons =
               event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+            if (buttons.length === 0) {
+              event.preventDefault();
+              event.currentTarget.focus();
+              return;
+            }
             const first = buttons[0];
             const last = buttons[buttons.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
+            if (document.activeElement === event.currentTarget) {
+              event.preventDefault();
+              (event.shiftKey ? last : first)?.focus();
+            } else if (event.shiftKey && document.activeElement === first) {
               event.preventDefault();
               last?.focus();
             } else if (!event.shiftKey && document.activeElement === last) {
