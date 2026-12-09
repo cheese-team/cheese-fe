@@ -20,8 +20,8 @@ export default function MyPageLayout({ children }: { children: React.ReactNode }
   };
 
   return (
-    <div className="bg-background-2 flex min-h-dvh items-center justify-center px-8 py-6">
-      <div className="flex h-[70vh] max-h-[780px] min-h-[560px] w-full max-w-[1200px] overflow-hidden rounded-[10px] border border-gray-300 bg-white">
+    <div className="bg-background-2 flex min-h-[100cqh] items-center justify-center px-8 py-6">
+      <div className="flex h-[70cqh] max-h-[780px] min-h-[560px] w-full max-w-[1200px] overflow-hidden rounded-[10px] border border-gray-300 bg-white">
         <aside className="w-[200px] shrink-0 border-r border-gray-300">
           <MyPageSidebar onMenuClick={resetScroll} />
         </aside>

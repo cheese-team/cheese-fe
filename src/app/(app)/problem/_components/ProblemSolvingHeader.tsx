@@ -38,7 +38,7 @@ export default function ProblemSolvingHeader({
   const backClassName = 'flex items-center gap-[20px] text-[20px] leading-[30px] font-medium';
 
   return (
-    <header className="bg-bg-1 flex h-[80px] items-center justify-between border-b border-gray-300 px-[32px]">
+    <header className="bg-bg-1 flex h-[80px] shrink-0 items-center justify-between border-b border-gray-300 px-[32px]">
       {onBack ? (
         <button type="button" className={backClassName} onClick={onBack}>
           {backContent}

@@ -250,9 +250,9 @@ export default function ProblemQuestionCard({
         <>
           <AnswerResultMessage status={submissionStatus} className="mt-[28px]" />
           {correctAnswerLabel && (
-            <p className="mt-[18px] flex items-center gap-[10px] font-medium tracking-normal text-gray-900">
-              <span className="text-[20px] leading-[24px]">정답 :</span>
-              <span className="flex min-h-[24px] items-center text-[18px] leading-[24px] wrap-anywhere whitespace-pre-wrap">
+            <p className="mt-[18px] flex items-start gap-[10px] font-medium tracking-normal text-gray-900">
+              <span className="shrink-0 text-[20px] leading-[24px] whitespace-nowrap">정답 :</span>
+              <span className="min-w-0 text-[18px] leading-[24px] wrap-anywhere whitespace-pre-wrap">
                 {correctAnswerLabel}
               </span>
             </p>
@@ -316,9 +316,9 @@ export default function ProblemQuestionCard({
           )}
 
           {correctAnswerLabel && (
-            <p className="mt-[18px] flex items-center gap-[10px] font-medium tracking-normal text-gray-900">
-              <span className="text-[20px] leading-[24px]">정답 :</span>
-              <span className="text-[18px] leading-[24px] wrap-anywhere whitespace-pre-wrap">
+            <p className="mt-[18px] flex items-start gap-[10px] font-medium tracking-normal text-gray-900">
+              <span className="shrink-0 text-[20px] leading-[24px] whitespace-nowrap">정답 :</span>
+              <span className="min-w-0 text-[18px] leading-[24px] wrap-anywhere whitespace-pre-wrap">
                 {correctAnswerLabel}
               </span>
             </p>

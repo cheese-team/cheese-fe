@@ -242,7 +242,7 @@ export function MemoPageView() {
   }, [filteredMemos.length, hasMoreMemos]);
 
   return (
-    <main className="relative flex h-dvh min-h-0 min-w-[320px] flex-col overflow-hidden bg-white">
+    <main className="relative flex h-[100cqh] min-h-0 min-w-[320px] flex-col overflow-hidden bg-white">
       {errorMessage ? (
         <div
           role="alert"

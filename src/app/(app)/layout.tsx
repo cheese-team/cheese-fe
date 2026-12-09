@@ -4,10 +4,12 @@ import { redirect } from 'next/navigation';
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query';
 
 import AppSidebar from '@/components/layout/sidebar/AppSidebar';
+import DemoNotice from './_components/DemoNotice';
 import AppScrollToTopButton from './_components/AppScrollToTopButton';
 
 import { getCachedMeFromServer } from '@/api/auth.api';
 import { ApiError } from '@/api/client';
+import { isDemoEmail } from '@/api/demoAuth.server';
 import { authQueryKeys } from '@/queries/auth/authQueryKeys';
 
 import { CalendarStoreProvider } from './calendar/_store/CalendarStoreProvider';
@@ -33,6 +35,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient();
 
   queryClient.setQueryData(authQueryKeys.me(), user);
+  queryClient.setQueryData(authQueryKeys.demoStatus(), { isDemo: isDemoEmail(user.account.email) });
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
@@ -41,9 +44,15 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <div className="flex min-h-dvh">
             <AppSidebar />
 
-            <main id="app-main" className="relative min-w-0 flex-1">
-              {children}
-            </main>
+            <div className="flex h-dvh min-w-0 flex-1 flex-col">
+              <DemoNotice />
+              <main
+                id="app-main"
+                className="[container-type:size] relative min-h-0 flex-1 overflow-y-auto"
+              >
+                {children}
+              </main>
+            </div>
 
             <div className="group/floating contents">
               <AppScrollToTopButton />

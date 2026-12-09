@@ -9,6 +9,19 @@ export type LoginRequest = {
   password: string;
 };
 
+export function getDemoStatus(signal?: AbortSignal) {
+  return apiClient<{ isDemo: boolean }>('/backend-api/auth/demo-status', {
+    signal,
+    cache: 'no-store',
+  });
+}
+export function loginDemo(data: { profileType: ProfileType }) {
+  return apiClient<{ success: boolean }>('/backend-api/auth/demo-login', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
 export type AuthUser = {
   id: string;
   email: string;
@@ -45,7 +58,7 @@ export function getMe() {
   });
 }
 
-export async function getMeFromServer(cookie: string) {
+export async function getMeFromServer(cookie: string, signal?: AbortSignal) {
   const apiBaseUrl = process.env.API_BASE_URL;
 
   if (!apiBaseUrl) {
@@ -55,6 +68,7 @@ export async function getMeFromServer(cookie: string) {
   const response = await fetch(`${apiBaseUrl}/api/auth/me`, {
     method: 'GET',
     cache: 'no-store',
+    signal,
     headers: {
       Accept: 'application/json',
       Cookie: cookie,

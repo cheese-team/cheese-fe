@@ -52,7 +52,7 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
 
   if (isLoading) {
     return (
-      <main className="bg-bg-1 flex min-h-dvh items-center justify-center text-[16px] font-medium text-gray-600">
+      <main className="bg-bg-1 flex min-h-[100cqh] items-center justify-center text-[16px] font-medium text-gray-600">
         풀이 결과를 불러오는 중입니다.
       </main>
     );
@@ -62,7 +62,7 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
   const result = resultQuery.data;
   if (!userId || !detail || !result || error) {
     return (
-      <main className="bg-bg-1 flex min-h-dvh flex-col items-center justify-center gap-4 text-[16px] font-medium text-gray-600">
+      <main className="bg-bg-1 flex min-h-[100cqh] flex-col items-center justify-center gap-4 text-[16px] font-medium text-gray-600">
         <p role="alert">
           {error instanceof Error ? error.message : '모든 문제를 푼 뒤 결과를 확인할 수 있습니다.'}
         </p>
@@ -132,7 +132,7 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
   };
 
   return (
-    <main className="bg-bg-1 min-h-dvh">
+    <main className="bg-bg-1 relative flex h-[100cqh] min-h-0 flex-col overflow-clip">
       <ProblemSolvingHeader
         title="문제풀이 홈으로 나가기"
         backHref="/problem"
@@ -144,7 +144,7 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
         }}
       />
 
-      <div className="h-[calc(100dvh-80px)] overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-[1060px] pt-[28px] pb-[46px]">
           <ProblemSetSummaryCard
             problemSetId={problemSetId}
