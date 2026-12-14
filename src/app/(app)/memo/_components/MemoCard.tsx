@@ -140,7 +140,7 @@ export function MemoCard({
         }
       }}
       onKeyDown={(event) => {
-        if (memo.deleted) return;
+        if (memo.deleted || event.target !== event.currentTarget) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
 
         event.preventDefault();
