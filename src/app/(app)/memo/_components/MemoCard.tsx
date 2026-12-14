@@ -13,7 +13,8 @@ import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import MemoReturnIcon from '@/assets/icons/memo/return.svg';
 
 import { getMemoTagColor } from '../_constants/memoColors';
-import { formatMemoDate, getMemoPreview } from '../_lib/memoText';
+import { formatMemoDate } from '../_lib/memoText';
+import { getMemoPreview } from '@/lib/textPreview';
 import type { Memo } from '../_types/memo';
 import { cn } from '@/lib/cn';
 

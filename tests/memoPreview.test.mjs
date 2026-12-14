@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getMemoPreview } from '../src/app/(app)/memo/_lib/memoText.ts';
+import { getMemoPreview } from '../src/lib/textPreview.ts';
 import { getMemoWidgetSavePayload } from '../src/app/(app)/memo/_lib/memoWidgetDraft.ts';
 
 test('직접 입력한 제목은 길어도 원래 제목을 우선한다', () => {

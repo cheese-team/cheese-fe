@@ -15,7 +15,7 @@ import MemoPinIcon from '@/assets/icons/memo/pin.svg';
 import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import { cn } from '@/lib/cn';
 
-import { getMemoPreview, stripHtml } from '../_lib/memoText';
+import { getMemoPreview, stripHtml } from '@/lib/textPreview';
 import { getMemoWidgetSavePayload, type MemoWidgetDraft } from '../_lib/memoWidgetDraft';
 import { useMemoStore } from '../_store/MemoStoreProvider';
 import type { Memo } from '../_types/memo';

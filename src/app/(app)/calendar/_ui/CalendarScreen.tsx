@@ -41,7 +41,6 @@ export default function CalendarScreen() {
 
   /**
    * 새 일정을 저장한다.
-   * 제목이 비어 있으면 기존 동작과 동일하게 팝오버만 닫는다.
    */
   const handleCreateEvent = async () => {
     if (!createPopover) return;

@@ -15,6 +15,8 @@ import interactionPlugin, { type DateClickArg } from '@fullcalendar/interaction'
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 
+import { getCalendarEventTitle } from '@/lib/textPreview';
+
 import {
   addDaysToCalendarDate,
   addHoursToCalendarDateTime,
@@ -387,13 +389,13 @@ export function CalendarCore({
 
   const renderEventContent = useCallback(
     ({ event }: EventContentArg) => {
-      const { colorId } = event.extendedProps as CalendarRenderEventExtendedProps;
+      const { colorId, memo } = event.extendedProps as CalendarRenderEventExtendedProps;
       const { sourceId } = getRenderedEventSource(event);
 
       return (
         <CalendarEventChip
           variant={view === 'month' || event.allDay ? 'month' : 'timegrid'}
-          title={event.title}
+          title={getCalendarEventTitle(event.title, memo)}
           colorId={colorId}
           onDelete={onDeleteEvent && !interactionLocked ? () => onDeleteEvent(sourceId) : undefined}
         />

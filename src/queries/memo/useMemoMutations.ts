@@ -10,7 +10,7 @@ import {
   updateMemoPin,
   type MemoDraft,
 } from '@/api/memo.api';
-import { stripHtml } from '@/app/(app)/memo/_lib/memoText';
+import { stripHtml } from '@/lib/textPreview';
 
 import { memoQueryKeys } from './memoQueryKeys';
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { stripHtml } from '../src/app/(app)/memo/_lib/memoText.ts';
+import { stripHtml } from '../src/lib/textPreview.ts';
 import { getMemoWidgetSavePayload } from '../src/app/(app)/memo/_lib/memoWidgetDraft.ts';
 
 const original = {

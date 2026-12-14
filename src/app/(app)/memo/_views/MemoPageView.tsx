@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MemoCard } from '../_components/MemoCard';
 import { MemoEditorModal } from '../_components/MemoEditorModal';
 import { MemoToolbar } from '../_components/MemoToolbar';
-import { getMemoPreview } from '../_lib/memoText';
+import { getMemoPreview } from '@/lib/textPreview';
 import { useMemoStore, type MemoSavePayload } from '../_store/MemoStoreProvider';
 import type { Memo } from '../_types/memo';
 
