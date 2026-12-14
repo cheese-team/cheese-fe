@@ -306,7 +306,7 @@ export function MemoFloatingWidget() {
       {open ? (
         <aside
           data-memo-widget="open"
-          className="fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] w-[450px] flex-col rounded-[20px] border border-gray-300 bg-white p-[20px]"
+          className="fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] max-h-[calc(100dvh-30px)] w-[450px] max-w-[calc(100%-30px)] flex-col rounded-[20px] border border-gray-300 bg-white px-[20px] py-[min(4dvh,20px)] max-md:z-50"
         >
           <header className="mb-[18px] flex h-[28px] shrink-0 items-center">
             <Link
@@ -322,7 +322,7 @@ export function MemoFloatingWidget() {
             </Link>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="flex w-full flex-col gap-[12px]">
               {errorMessage ? (
                 <div
@@ -408,7 +408,7 @@ export function MemoFloatingWidget() {
           aria-label="메모 위젯 열기"
           data-memo-widget="closed"
           onClick={() => setOpen(true)}
-          className="hover:border-secondary-700 hover:text-secondary-700 fixed right-[36px] bottom-[36px] z-40 flex h-[70px] w-[70px] items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-colors"
+          className="hover:border-secondary-700 hover:text-secondary-700 fixed right-[36px] bottom-[36px] z-40 flex h-[70px] w-[70px] items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-colors max-sm:z-50"
         >
           <MemoWidgetIcon className="block h-[24px] w-[24px] shrink-0" aria-hidden="true" />
         </button>
