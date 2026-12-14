@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 
+import { CALENDAR_EVENT_POPOVER } from '../_model/constants';
 import type { CalendarEventDraft } from '@/app/(app)/calendar/_model/types';
 
 export type CalendarPopoverPlacement = 'auto' | 'cell-center';
@@ -28,10 +29,12 @@ type OpenEditPopoverPayload = {
   placement?: CalendarPopoverPlacement;
 };
 
-const CREATE_POPOVER_WIDTH = 301;
-const CREATE_POPOVER_HEIGHT = 518;
+const {
+  width: CREATE_POPOVER_WIDTH,
+  height: CREATE_POPOVER_HEIGHT,
+  viewportPadding: VIEWPORT_PADDING,
+} = CALENDAR_EVENT_POPOVER;
 const CREATE_POPOVER_GAP = 0;
-const VIEWPORT_PADDING = 12;
 const CELL_CENTER_BOTTOM_OFFSET = 12;
 
 function clamp(value: number, min: number, max: number) {

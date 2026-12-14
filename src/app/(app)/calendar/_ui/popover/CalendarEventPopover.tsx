@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
@@ -20,6 +21,7 @@ import {
   toTimeInputValue,
 } from '../../_lib/date';
 import { saveCalendarEventOnce } from '../../_lib/saveCalendarEventOnce';
+import { CALENDAR_EVENT_POPOVER } from '../../_model/constants';
 
 import CheckboxIcon from '@/assets/icons/calendar/checkbox.svg';
 import DateIcon from '@/assets/icons/calendar/calendar.svg';
@@ -267,9 +269,14 @@ export function CalendarEventPopover({
     });
   };
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  // 셀 기준 좌표는 유지하고, 창 크기가 바뀌면 화면 경계 안으로만 이동한다.
+  const { width, height, viewportPadding: padding } = CALENDAR_EVENT_POPOVER;
+  const left = `clamp(${padding}px, ${x}px, 100% - ${width + padding}px)`;
+  const top = `clamp(${padding}px, ${y}px, 100dvh - ${height + padding}px)`;
+
+  return createPortal(
     <>
       <span className="sr-only" role="status">
         {isSaving && SAVING_MESSAGE}
@@ -277,7 +284,7 @@ export function CalendarEventPopover({
 
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-40 bg-transparent"
+        className="fixed inset-0 z-40 bg-transparent max-md:z-50"
         onMouseDown={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -299,10 +306,16 @@ export function CalendarEventPopover({
         aria-label="일정"
         aria-busy={isSaving}
         inert={isSaving}
-        className="fixed z-50 flex w-[301px] flex-col items-start gap-[20px] overflow-visible rounded-[10px] bg-white px-4 py-5 shadow-[0_4px_20px_rgba(85,85,85,0.2)] ring-1 ring-gray-400 ring-inset"
-        style={{ left: x, top: y }}
+        className="fixed z-50 flex scroll-pt-[34px] flex-col items-start gap-[20px] overflow-y-auto overscroll-contain rounded-[10px] bg-white px-4 pb-5 shadow-[0_4px_20px_rgba(85,85,85,0.2)] ring-1 ring-gray-400 [scrollbar-width:thin] ring-inset [&>*]:shrink-0"
+        style={{
+          left,
+          top,
+          width,
+          maxWidth: `calc(100% - ${padding * 2}px)`,
+          maxHeight: `calc(100dvh - ${top} - ${padding}px)`,
+        }}
       >
-        <div className="flex h-[14px] w-full items-center justify-between">
+        <div className="sticky top-0 z-10 flex h-[34px] w-full items-center justify-between bg-white pt-5">
           <span className="text-[12px] leading-[14px] font-medium tracking-normal text-gray-950">
             {isSaving ? SAVING_MESSAGE : '일정'}
           </span>
@@ -557,6 +570,7 @@ export function CalendarEventPopover({
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

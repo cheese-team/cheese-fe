@@ -1,3 +1,21 @@
+export function getPickerPosition(
+  anchor: Pick<DOMRect, 'left' | 'top' | 'bottom'>,
+  panel: Pick<DOMRect, 'width' | 'height'>,
+  viewport: Pick<HTMLElement, 'clientWidth' | 'clientHeight'>,
+  padding: number,
+) {
+  const gap = 8;
+  const maxLeft = viewport.clientWidth - panel.width - padding;
+  const maxTop = viewport.clientHeight - panel.height - padding;
+  const below = anchor.bottom + gap;
+  const preferredTop = below <= maxTop ? below : anchor.top - gap - panel.height;
+
+  return {
+    left: Math.max(padding, Math.min(anchor.left, maxLeft)),
+    top: Math.max(padding, Math.min(preferredTop, maxTop)),
+  };
+}
+
 export function getMonthDays(date: Date) {
   const first = new Date(date.getFullYear(), date.getMonth(), 1);
   return Array.from(
