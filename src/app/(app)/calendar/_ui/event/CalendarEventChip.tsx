@@ -2,27 +2,28 @@
 
 import type { CSSProperties, MouseEvent } from 'react';
 
-import { DeleteIcon } from '../../../../../assets/icons/calendar';
+import { DeleteIcon } from '@/assets/icons/calendar';
 import { getEventColorTokens } from '../../_model/constants';
-import type { CalendarEvent } from '../../_model/types';
+import type { EventColorId } from '../../_model/types';
 
 type Props = {
-  event: CalendarEvent;
+  variant: 'month' | 'timegrid';
+  title: string;
+  colorId?: EventColorId;
   onDelete?: () => void;
 };
 
-export function MonthEventChip({ event, onDelete }: Props) {
-  const color = getEventColorTokens(event.colorId);
+export function CalendarEventChip({ variant, title, colorId, onDelete }: Props) {
+  const color = getEventColorTokens(colorId);
 
-  const handleDelete = (clickEvent: MouseEvent<HTMLButtonElement>) => {
-    clickEvent.preventDefault();
-    clickEvent.stopPropagation();
-    onDelete?.();
+  const stopCalendarInteraction = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
   };
 
   return (
     <div
-      className="calendar-event-chip calendar-event-chip--month"
+      className={`calendar-event-chip calendar-event-chip--${variant}`}
       style={
         {
           '--calendar-event-bg-default': color.defaultBg,
@@ -36,13 +37,21 @@ export function MonthEventChip({ event, onDelete }: Props) {
         } as CSSProperties
       }
     >
-      <span className="calendar-event-chip__title">{event.title}</span>
+      <span className="calendar-event-chip__title">{title}</span>
 
       <button
         type="button"
         data-calendar-event-delete
-        onMouseDown={handleDelete}
-        onClick={handleDelete}
+        disabled={!onDelete}
+        onMouseDown={stopCalendarInteraction}
+        onKeyDown={(event) => {
+          // FullCalendar가 Enter와 Space의 기본 버튼 클릭을 취소하지 않도록 한다.
+          if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+        }}
+        onClick={(event) => {
+          stopCalendarInteraction(event);
+          onDelete?.();
+        }}
         className="calendar-event-chip__delete"
         aria-label="일정 삭제"
       >

@@ -25,9 +25,7 @@ import {
   isSameCalendarDate,
   normalizeCalendarValue,
 } from '../../_lib/date';
-import type { CalendarEvent } from '../../_model/types';
-import { MonthEventChip } from '../event/MonthEventChip';
-import { TimeGridEventChip } from '../event/TimeGridEventChip';
+import { CalendarEventChip } from '../event/CalendarEventChip';
 import {
   ALL_DAY_SECTION_HEIGHT,
   DEFAULT_MONTH_LAYOUT,
@@ -387,58 +385,21 @@ export function CalendarCore({
     [getApi, today],
   );
 
-  const renderMonthEventContent = useCallback(
-    (arg: EventContentArg) => {
-      const ext = arg.event.extendedProps as CalendarRenderEventExtendedProps;
-      const sourceEvent = getRenderedEventSource(arg.event);
-
-      const monthEvent: CalendarEvent = {
-        id: sourceEvent.sourceId,
-        title: arg.event.title,
-        start: sourceEvent.sourceStart,
-        end: sourceEvent.sourceEnd,
-        allDay: sourceEvent.sourceAllDay,
-        memo: ext.memo,
-        spaceId: ext.spaceId,
-        colorId: ext.colorId,
-        reminderMinutes: ext.reminderMinutes,
-        location: ext.location,
-        url: ext.url,
-        category: ext.category,
-      };
+  const renderEventContent = useCallback(
+    ({ event }: EventContentArg) => {
+      const { colorId } = event.extendedProps as CalendarRenderEventExtendedProps;
+      const { sourceId } = getRenderedEventSource(event);
 
       return (
-        <MonthEventChip
-          event={monthEvent}
-          onDelete={
-            onDeleteEvent
-              ? () => {
-                  onDeleteEvent(sourceEvent.sourceId);
-                }
-              : undefined
-          }
+        <CalendarEventChip
+          variant={view === 'month' || event.allDay ? 'month' : 'timegrid'}
+          title={event.title}
+          colorId={colorId}
+          onDelete={onDeleteEvent && !interactionLocked ? () => onDeleteEvent(sourceId) : undefined}
         />
       );
     },
-    [onDeleteEvent],
-  );
-
-  const renderTimeGridEventContent = useCallback(
-    (arg: EventContentArg) => {
-      const ext = arg.event.extendedProps as CalendarRenderEventExtendedProps;
-      const sourceEvent = getRenderedEventSource(arg.event);
-
-      return (
-        <TimeGridEventChip
-          title={arg.event.title}
-          colorId={ext.colorId}
-          onDelete={() => {
-            onDeleteEvent?.(sourceEvent.sourceId);
-          }}
-        />
-      );
-    },
-    [onDeleteEvent],
+    [interactionLocked, onDeleteEvent, view],
   );
 
   const renderTimeGridHeader = useCallback(
@@ -609,11 +570,7 @@ export function CalendarCore({
         select={handleSelect}
         dateClick={handleDateClick}
         eventClick={handleEventClick}
-        eventContent={(arg) => {
-          return view === 'month' || arg.event.allDay
-            ? renderMonthEventContent(arg)
-            : renderTimeGridEventContent(arg);
-        }}
+        eventContent={renderEventContent}
         eventClassNames={getEventClassNames}
         eventDisplay="block"
         displayEventTime={false}
