@@ -1,3 +1,12 @@
+import type { Memo } from '../_types/memo';
+
+const DEFAULT_MEMO_TITLE = '제목';
+const PREVIEW_TITLE_LENGTH = 20;
+const titleSegmenter =
+  typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('ko', { granularity: 'grapheme' })
+    : null;
+
 export function stripHtml(html: string) {
   if (!html) return '';
 
@@ -17,6 +26,31 @@ export function stripHtml(html: string) {
     .replace(/&#39;/g, "'")
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function getTitleFromContent(text: string) {
+  if (!text) return DEFAULT_MEMO_TITLE;
+  if (text.length <= PREVIEW_TITLE_LENGTH) return text;
+
+  let title = '';
+  let length = 0;
+  for (const part of titleSegmenter?.segment(text) ?? text) {
+    if (length === PREVIEW_TITLE_LENGTH) return `${title.trimEnd()}…`;
+    title += typeof part === 'string' ? part : part.segment;
+    length++;
+  }
+  return title;
+}
+
+export function getMemoPreview(memo: Pick<Memo, 'title' | 'content'>) {
+  const title = memo.title.trim();
+  const content = stripHtml(memo.content);
+
+  // 제목을 비우면 '제목'으로 저장되므로 미리보기에서만 본문으로 대체한다.
+  return {
+    title: title && title !== DEFAULT_MEMO_TITLE ? title : getTitleFromContent(content),
+    content,
+  };
 }
 
 export function formatMemoDate(value: string) {

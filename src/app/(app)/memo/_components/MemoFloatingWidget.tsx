@@ -15,7 +15,7 @@ import MemoPinIcon from '@/assets/icons/memo/pin.svg';
 import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import { cn } from '@/lib/cn';
 
-import { stripHtml } from '../_lib/memoText';
+import { getMemoPreview, stripHtml } from '../_lib/memoText';
 import { getMemoWidgetSavePayload, type MemoWidgetDraft } from '../_lib/memoWidgetDraft';
 import { useMemoStore } from '../_store/MemoStoreProvider';
 import type { Memo } from '../_types/memo';
@@ -162,13 +162,13 @@ function WidgetMemoCard({
   onTogglePin: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
-  const previewContent = stripHtml(memo.content);
+  const preview = getMemoPreview(memo);
 
   return (
     <article className="box-border w-full rounded-[10px] border border-gray-300 bg-white px-[16px] py-[14px] transition-colors hover:bg-gray-100">
       <button type="button" onClick={onToggleExpand} className="block w-full text-left">
         <h3 className="truncate text-[14px] leading-[20px] font-bold text-gray-950">
-          {memo.title}
+          {preview.title}
         </h3>
 
         <p
@@ -179,7 +179,7 @@ function WidgetMemoCard({
               : '[display:-webkit-box] overflow-hidden [-webkit-box-orient:vertical] [-webkit-line-clamp:2]',
           )}
         >
-          {previewContent || '내용'}
+          {preview.content || '내용'}
         </p>
       </button>
 

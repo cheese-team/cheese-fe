@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MemoCard } from '../_components/MemoCard';
 import { MemoEditorModal } from '../_components/MemoEditorModal';
 import { MemoToolbar } from '../_components/MemoToolbar';
-import { stripHtml } from '../_lib/memoText';
+import { getMemoPreview } from '../_lib/memoText';
 import { useMemoStore, type MemoSavePayload } from '../_store/MemoStoreProvider';
 import type { Memo } from '../_types/memo';
 
@@ -73,11 +73,11 @@ export function MemoPageView() {
       .filter((memo) => {
         if (!normalizedSearchValue) return true;
 
-        const plainContent = stripHtml(memo.content).toLowerCase();
+        const preview = getMemoPreview(memo);
 
         return (
-          memo.title.toLowerCase().includes(normalizedSearchValue) ||
-          plainContent.includes(normalizedSearchValue)
+          preview.title.toLowerCase().includes(normalizedSearchValue) ||
+          preview.content.toLowerCase().includes(normalizedSearchValue)
         );
       })
       .map((memo, index) => ({
