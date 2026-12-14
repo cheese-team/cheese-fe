@@ -27,6 +27,7 @@ type MemoSelectionState = {
 
 type MemoStoreContextValue = {
   memos: Memo[];
+  selectedIds: ReadonlySet<string>;
   widgetMemos: Memo[];
   isLoading: boolean;
   errorMessage: string | null;
@@ -123,15 +124,7 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
 
   const selectedIds =
     selectionState.ownerUserId === sessionUserId ? selectionState.selectedIds : EMPTY_SELECTED_IDS;
-  const sourceMemos = canLoadMemoData ? (memoQueryData?.memos ?? EMPTY_MEMOS) : EMPTY_MEMOS;
-  const memos = useMemo(
-    () =>
-      sourceMemos.map((memo) => ({
-        ...memo,
-        selected: selectedIds.has(memo.id),
-      })),
-    [selectedIds, sourceMemos],
-  );
+  const memos = canLoadMemoData ? (memoQueryData?.memos ?? EMPTY_MEMOS) : EMPTY_MEMOS;
   const widgetMemos = canLoadMemoData ? (memoQueryData?.widgetMemos ?? EMPTY_MEMOS) : EMPTY_MEMOS;
   const isMemoLoading =
     isCurrentUserPending || (canLoadMemoData && isMemoQueryPending && !memoQueryData);
@@ -326,7 +319,7 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
     }
 
     const selectedMemoIds = memos
-      .filter((memo) => memo.selected && !memo.deleted)
+      .filter((memo) => selectedIds.has(memo.id) && !memo.deleted)
       .map((memo) => memo.id);
 
     if (selectedMemoIds.length === 0) {
@@ -351,6 +344,7 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
     isMemoLoading,
     memos,
     resetMutationErrors,
+    selectedIds,
   ]);
 
   const restoreMemo = useCallback(
@@ -445,6 +439,7 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo(
     () => ({
       memos,
+      selectedIds,
       widgetMemos,
       isLoading: isMemoLoading,
       errorMessage,
@@ -459,6 +454,7 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
     }),
     [
       memos,
+      selectedIds,
       widgetMemos,
       isMemoLoading,
       errorMessage,

@@ -14,12 +14,13 @@ import MemoReturnIcon from '@/assets/icons/memo/return.svg';
 
 import { getMemoTagColor } from '../_constants/memoColors';
 import { formatMemoDate } from '../_lib/memoText';
-import { getMemoPreview } from '@/lib/textPreview';
 import type { Memo } from '../_types/memo';
 import { cn } from '@/lib/cn';
 
 type MemoCardProps = {
   memo: Memo;
+  preview: Pick<Memo, 'title' | 'content'>;
+  isSelected: boolean;
   onToggleSelect: (id: string) => void;
   onTogglePin: (id: string) => void;
   onDelete: (id: string) => void;
@@ -119,6 +120,8 @@ function MemoActionButton({
 
 export function MemoCard({
   memo,
+  preview,
+  isSelected,
   onToggleSelect,
   onTogglePin,
   onDelete,
@@ -127,9 +130,7 @@ export function MemoCard({
   onEdit,
 }: MemoCardProps) {
   const hasImage = Boolean(memo.imageSrc);
-  const isSelected = Boolean(memo.selected);
   const isPinned = Boolean(memo.pinned);
-  const preview = getMemoPreview(memo);
 
   return (
     <article

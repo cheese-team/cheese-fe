@@ -6,33 +6,22 @@ import { MemoCard } from '../_components/MemoCard';
 import { MemoEditorModal } from '../_components/MemoEditorModal';
 import { MemoToolbar } from '../_components/MemoToolbar';
 import { getMemoPreview } from '@/lib/textPreview';
+import {
+  createMemoListItem,
+  filterMemoList,
+  sortMemoList,
+  type MemoFilter,
+  type MemoSortOrder,
+} from '../_lib/memoList';
 import { useMemoStore, type MemoSavePayload } from '../_store/MemoStoreProvider';
 import type { Memo } from '../_types/memo';
 
-type MemoFilter = 'all' | 'pinned' | 'deleted';
-type MemoSortOrder = 'latest' | 'oldest';
-
 const PAGE_SIZE = 15;
-
-function parseMemoDateValue(dateText: string) {
-  const timestamp = Date.parse(dateText);
-
-  if (!Number.isNaN(timestamp)) {
-    return timestamp;
-  }
-
-  const [year, month, date] = dateText.match(/\d+/g)?.map(Number) ?? [];
-
-  if (!year || !month || !date) {
-    return 0;
-  }
-
-  return new Date(year, month - 1, date).getTime();
-}
 
 export function MemoPageView() {
   const {
     memos,
+    selectedIds,
     isLoading,
     errorMessage,
     saveMemo,
@@ -56,48 +45,23 @@ export function MemoPageView() {
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const selectedCount = useMemo(() => {
-    return memos.filter((memo) => memo.selected && !memo.deleted).length;
-  }, [memos]);
+  const selectedCount = useMemo(
+    () => memos.filter((memo) => selectedIds.has(memo.id) && !memo.deleted).length,
+    [memos, selectedIds],
+  );
 
-  const filteredMemos = useMemo(() => {
-    const normalizedSearchValue = searchValue.trim().toLowerCase();
+  const memoItems = useMemo(
+    () => memos.map((memo) => createMemoListItem(memo, getMemoPreview(memo))),
+    [memos],
+  );
+  const sortedMemos = useMemo(() => sortMemoList(memoItems, sortOrder), [memoItems, sortOrder]);
+  const filteredMemos = useMemo(
+    () => filterMemoList(sortedMemos, filter, searchValue),
+    [sortedMemos, filter, searchValue],
+  );
 
-    return memos
-      .filter((memo) => {
-        if (filter === 'deleted') return memo.deleted;
-        if (filter === 'pinned') return memo.pinned && !memo.deleted;
-
-        return !memo.deleted;
-      })
-      .filter((memo) => {
-        if (!normalizedSearchValue) return true;
-
-        const preview = getMemoPreview(memo);
-
-        return (
-          preview.title.toLowerCase().includes(normalizedSearchValue) ||
-          preview.content.toLowerCase().includes(normalizedSearchValue)
-        );
-      })
-      .map((memo, index) => ({
-        memo,
-        index,
-      }))
-      .sort((a, b) => {
-        const dateA = parseMemoDateValue(a.memo.createdAt);
-        const dateB = parseMemoDateValue(b.memo.createdAt);
-
-        const dateDiff = sortOrder === 'latest' ? dateB - dateA : dateA - dateB;
-
-        if (dateDiff !== 0) return dateDiff;
-
-        return a.index - b.index;
-      })
-      .map(({ memo }) => memo);
-  }, [filter, memos, searchValue, sortOrder]);
-
-  const selectModeActive = filteredMemos.length > 0 && filteredMemos.every((memo) => memo.selected);
+  const selectModeActive =
+    filteredMemos.length > 0 && filteredMemos.every(({ memo }) => selectedIds.has(memo.id));
 
   const visibleMemos = filteredMemos.slice(0, visibleCount);
   const hasMoreMemos = visibleCount < filteredMemos.length;
@@ -132,11 +96,11 @@ export function MemoPageView() {
   };
 
   const handleToggleSelectMode = () => {
-    const visibleIds = filteredMemos.map((memo) => memo.id);
-    const hasUnselectedVisibleMemo = filteredMemos.some((memo) => !memo.selected);
-
     setIsDeleteSelectedWarningVisible(false);
-    selectMemos(visibleIds, hasUnselectedVisibleMemo);
+    selectMemos(
+      filteredMemos.map(({ memo }) => memo.id),
+      !selectModeActive,
+    );
   };
 
   const handleToggleSelect = (id: string) => {
@@ -293,10 +257,12 @@ export function MemoPageView() {
         ) : (
           <>
             <section className="mx-auto grid w-full max-w-[1328px] min-w-[240px] grid-cols-[repeat(auto-fill,240px)] justify-center gap-x-8 gap-y-5">
-              {visibleMemos.map((memo) => (
+              {visibleMemos.map(({ memo, preview }) => (
                 <MemoCard
                   key={memo.id}
                   memo={memo}
+                  preview={preview}
+                  isSelected={selectedIds.has(memo.id)}
                   onToggleSelect={handleToggleSelect}
                   onTogglePin={handleTogglePin}
                   onDelete={handleDelete}

@@ -74,6 +74,7 @@ const CATEGORY_OPTIONS: Option[] = [
 
 const DATE_TIME_TEXT_CLASS_NAME = 'text-[14px] leading-[17px] font-normal tracking-normal';
 const COMPACT_INPUT_TEXT_CLASS_NAME = 'text-[14px] leading-[17px] font-normal tracking-[-0.02em]';
+const COMPACT_SELECT_ARROW_CLASS_NAME = 'mr-0 size-3 shrink-0 p-px text-gray-400';
 const COMPACT_SELECT_TRIGGER_CLASS_NAME = cn(
   DATE_TIME_TEXT_CLASS_NAME,
   'h-[29px] rounded-[5px] border-0 bg-white px-2 ring-1 ring-gray-300 ring-inset',
@@ -306,7 +307,7 @@ export function CalendarEventPopover({
         aria-label="일정"
         aria-busy={isSaving}
         inert={isSaving}
-        className="fixed z-50 flex scroll-pt-[34px] flex-col items-start gap-[20px] overflow-y-auto overscroll-contain rounded-[10px] bg-white px-4 pb-5 shadow-[0_4px_20px_rgba(85,85,85,0.2)] ring-1 ring-gray-400 [scrollbar-width:thin] ring-inset [&>*]:shrink-0"
+        className="fixed z-50 flex scroll-pt-[33px] flex-col items-start gap-[20px] overflow-y-auto overscroll-contain rounded-[10px] border border-gray-400 bg-white px-[15px] pb-[19px] shadow-[0_4px_20px_rgba(85,85,85,0.2)] [scrollbar-width:thin] [&>*]:shrink-0"
         style={{
           left,
           top,
@@ -315,7 +316,7 @@ export function CalendarEventPopover({
           maxHeight: `calc(100dvh - ${top} - ${padding}px)`,
         }}
       >
-        <div className="sticky top-0 z-10 flex h-[34px] w-full items-center justify-between bg-white pt-5">
+        <div className="sticky top-0 z-10 flex h-[33px] w-full items-center justify-between bg-white pt-[19px]">
           <span className="text-[12px] leading-[14px] font-medium tracking-normal text-gray-950">
             {isSaving ? SAVING_MESSAGE : '일정'}
           </span>
@@ -550,7 +551,7 @@ export function CalendarEventPopover({
               }}
               triggerClassName={COMPACT_SELECT_TRIGGER_CLASS_NAME}
               contentClassName="shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
-              arrowIconClassName="text-gray-400"
+              arrowIconClassName={COMPACT_SELECT_ARROW_CLASS_NAME}
             />
 
             <Select
@@ -565,7 +566,7 @@ export function CalendarEventPopover({
               }
               triggerClassName={COMPACT_SELECT_TRIGGER_CLASS_NAME}
               contentClassName="shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
-              arrowIconClassName="text-gray-400"
+              arrowIconClassName={COMPACT_SELECT_ARROW_CLASS_NAME}
             />
           </div>
         </div>

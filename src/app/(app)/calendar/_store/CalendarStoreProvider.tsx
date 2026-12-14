@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { ApiError } from '@/api/client';
 import { useCurrentUser } from '@/queries/auth/useCurrentUser';
@@ -57,6 +58,8 @@ function getMutationErrorMessage(error: unknown, fallback: string) {
 }
 
 export function CalendarStoreProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const needsCalendarEvents = pathname === '/calendar' || pathname === '/dashboard';
   const {
     data: currentUser,
     error: currentUserError,
@@ -70,7 +73,7 @@ export function CalendarStoreProvider({ children }: { children: ReactNode }) {
     data: calendarEvents,
     error: calendarEventsError,
     isPending: isCalendarEventsPending,
-  } = useCalendarEvents({ enabled: canLoadCalendarEvents });
+  } = useCalendarEvents({ enabled: needsCalendarEvents && canLoadCalendarEvents });
   const {
     mutateAsync: createCalendarEventAsync,
     reset: resetCreateCalendarEvent,

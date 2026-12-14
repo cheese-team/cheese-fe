@@ -265,6 +265,7 @@
   position: relative;
   z-index: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: min-content;
   align-content: start;
   row-gap: var(--calendar-month-chip-gap);
@@ -661,6 +662,7 @@
 [data-calendar-view='week'] .fc [data-calendar-all-day-section='true'] .fc-daygrid-day-events,
 [data-calendar-view='day'] .fc [data-calendar-all-day-section='true'] .fc-daygrid-day-events {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: min-content;
   align-content: start;
   row-gap: var(--calendar-allday-chip-gap);
