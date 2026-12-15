@@ -44,3 +44,22 @@ test('본문이 20자를 넘을 때만 이모지를 나누지 않고 말줄임�
   const content = first20 + ' 검색할 뒷부분';
   assert.deepEqual(getMemoPreview({ title: '', content }), { title: first20 + '…', content });
 });
+
+test('Intl.Segmenter가 없어도 메모와 일정의 20번째 글자를 쪼개지 않는다', async (t) => {
+  const original = Intl.Segmenter;
+  t.after(() => {
+    Intl.Segmenter = original;
+  });
+  Intl.Segmenter = undefined;
+  const preview = await import('../src/lib/textPreview.ts?no-segmenter');
+
+  for (const last of ['👩‍💻', '🇰🇷', '👍🏽', 'e\u0301', '한']) {
+    const first20 = '가'.repeat(19) + last;
+    for (const suffix of ['', '다음']) {
+      const content = first20 + suffix;
+      const expected = suffix ? first20 + '…' : first20;
+      assert.equal(preview.getMemoPreview({ title: '', content }).title, expected);
+      assert.equal(preview.getCalendarEventTitle('', content), expected);
+    }
+  }
+});

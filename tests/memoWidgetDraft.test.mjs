@@ -26,6 +26,21 @@ test('편집을 열고 닫거나 변경을 원복하면 저장하지 않는다',
   assert.equal(getMemoWidgetSavePayload({ ...draft, title: ' 면접 준비 ' }), null);
 });
 
+test('부분 저장 실패 후 원래 값으로 되돌리면 기존 서식을 유지한 채 다시 저장한다', () => {
+  const restored = { ...draft, needsResave: true };
+  const payload = getMemoWidgetSavePayload(restored);
+
+  assert.ok(payload);
+  assert.equal(payload.id, original.id);
+  assert.equal(payload.title, original.title);
+  assert.equal(payload.pinned, original.pinned);
+  assert.equal(payload.content, original.content);
+  assert.equal(
+    getMemoWidgetSavePayload({ ...restored, content: '<수정>' }).content,
+    '<p>&lt;수정&gt;</p>',
+  );
+});
+
 test('제목이나 고정만 바꾸면 서식과 링크를 포함한 HTML 원문을 유지한다', () => {
   for (const change of [{ title: '새 제목' }, { pinned: true }]) {
     const payload = getMemoWidgetSavePayload({ ...draft, ...change });

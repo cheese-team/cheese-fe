@@ -2,6 +2,7 @@ import type { Memo, MemoSavePayload } from '../_types/memo';
 
 export type MemoWidgetDraft = {
   original?: Memo;
+  needsResave?: boolean;
   initialContent: string;
   title: string;
   content: string;
@@ -43,7 +44,12 @@ export function getMemoWidgetSavePayload(draft: MemoWidgetDraft): MemoSavePayloa
 
   const keepContent = original && content === draft.initialContent;
 
-  if (keepContent && title === original.title.trim() && pinned === Boolean(original.pinned)) {
+  if (
+    !draft.needsResave &&
+    keepContent &&
+    title === original.title.trim() &&
+    pinned === Boolean(original.pinned)
+  ) {
     return null;
   }
 

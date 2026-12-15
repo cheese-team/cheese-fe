@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { QueryClient } from '@tanstack/react-query';
 
+import { getCachedUserId, trackUserAccess } from '../src/queries/auth/currentUserCache.ts';
 import {
   getSearchHistoryKey,
   readSearchHistory,
@@ -51,6 +53,42 @@ test('사용자를 확인할 수 없으면 저장소를 읽거나 쓰지 않는�
   }
   assert.equal(getItem.mock.callCount(), 0);
   assert.equal(setItem.mock.callCount(), 0);
+});
+
+test('사용자 재조회 실패 시 기존 기록을 유지하되 인증 거부 뒤에는 재인증을 기다린다', async (t) => {
+  const client = new QueryClient();
+  const queryKey = ['auth', 'me'];
+  t.after(trackUserAccess(client, queryKey));
+  const key = () => getSearchHistoryKey('memo', getCachedUserId(client, queryKey));
+  const fail = (error) =>
+    assert.rejects(
+      client.fetchQuery({ queryKey, retry: false, queryFn: () => Promise.reject(error) }),
+      error,
+    );
+  const httpError = (status) => Object.assign(new Error('재조회 실패'), { status });
+
+  await fail(httpError(500));
+  assert.equal(key(), null);
+  client.setQueryData(queryKey, { account: { userId: 'A' } });
+  const keyA = getSearchHistoryKey('memo', 'A');
+  await fail(new TypeError('Failed to fetch'));
+  assert.equal(key(), keyA);
+  await fail(httpError(500));
+  assert.equal(key(), keyA);
+
+  for (const status of [401, 403]) {
+    await fail(httpError(status));
+    assert.equal(key(), null);
+    await fail(httpError(500));
+    assert.equal(key(), null);
+    client.setQueryData(queryKey, { account: { userId: 'A' } });
+    assert.equal(key(), keyA);
+  }
+
+  client.setQueryData(queryKey, { account: { userId: 'B' } });
+  assert.equal(key(), getSearchHistoryKey('memo', 'B'));
+  client.clear();
+  assert.equal(key(), null);
 });
 
 test('저장소 접근이 제한돼도 검색 흐름에 예외를 전파하지 않는다', (t) => {

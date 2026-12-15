@@ -3,13 +3,13 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 
-import type { CurrentUser } from '@/api/auth.api';
 import {
   getSearchHistoryKey,
   readSearchHistory,
   writeSearchHistory,
 } from '@/lib/searchHistoryStorage';
 import { authQueryKeys } from '@/queries/auth/authQueryKeys';
+import { getCachedUserId } from '@/queries/auth/currentUserCache';
 
 const SEARCH_HISTORY_EVENT_NAME = 'cheese-search-history-change';
 const CURRENT_USER_QUERY_HASH = hashKey(authQueryKeys.me());
@@ -55,12 +55,10 @@ export function useSearchHistories(
       }),
     [queryClient],
   );
-  const getCurrentKey = useCallback(() => {
-    const user = queryClient.getQueryState<CurrentUser>(authQueryKeys.me());
-    return user?.status === 'success'
-      ? getSearchHistoryKey(scope, user.data?.account.userId)
-      : null;
-  }, [queryClient, scope]);
+  const getCurrentKey = useCallback(
+    () => getSearchHistoryKey(scope, getCachedUserId(queryClient, authQueryKeys.me())),
+    [queryClient, scope],
+  );
 
   const storageKey = useSyncExternalStore(subscribeToUser, getCurrentKey, getServerSnapshot);
   const getSnapshot = useCallback(() => readSearchHistory(storageKey), [storageKey]);

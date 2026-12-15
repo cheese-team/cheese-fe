@@ -1,3 +1,5 @@
+import { graphemeSegments } from 'unicode-segmenter/grapheme';
+
 const DEFAULT_MEMO_TITLE = '제목';
 const PREVIEW_TITLE_LENGTH = 20;
 const titleSegmenter =
@@ -32,9 +34,9 @@ function getTitleFromContent(text: string, fallback: string) {
 
   let title = '';
   let length = 0;
-  for (const part of titleSegmenter?.segment(text) ?? text) {
+  for (const { segment } of titleSegmenter?.segment(text) ?? graphemeSegments(text)) {
     if (length === PREVIEW_TITLE_LENGTH) return `${title.trimEnd()}…`;
-    title += typeof part === 'string' ? part : part.segment;
+    title += segment;
     length++;
   }
   return title;

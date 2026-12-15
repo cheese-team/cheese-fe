@@ -237,7 +237,10 @@ export function MemoFloatingWidget() {
 
     void saveMemo(payload).then((status) => {
       if ((status === 'error' || status === 'loading') && activeDraftRef.current === null) {
-        handleChangeDraft(currentDraft);
+        // 고정 요청만 실패해도 제목과 본문은 이미 서버에 반영됐을 수 있다.
+        handleChangeDraft(
+          status === 'error' ? { ...currentDraft, needsResave: true } : currentDraft,
+        );
       }
     });
   }, [handleChangeDraft, saveMemo]);
