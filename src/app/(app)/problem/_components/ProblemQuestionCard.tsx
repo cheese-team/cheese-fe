@@ -20,6 +20,7 @@ type ProblemQuestionCardProps = {
   question: ProblemQuestion;
   attempt: ProblemAttempt;
   isLastQuestion: boolean;
+  canMoveNext: boolean;
   isReviewMode?: boolean;
   isBusy: boolean;
   isSubmitting: boolean;
@@ -63,6 +64,7 @@ export default function ProblemQuestionCard({
   question,
   attempt,
   isLastQuestion,
+  canMoveNext,
   isReviewMode = false,
   isBusy,
   isSubmitting,
@@ -84,9 +86,6 @@ export default function ProblemQuestionCard({
     !isSubmitted &&
     !isBusy &&
     (question.type === 'shortAnswer' ? textAnswer.trim().length > 0 : selectedChoiceId.length > 0);
-  const canMoveNext =
-    isSubmitted &&
-    (question.gradingMode === 'auto' || Boolean(selfCheck) || question.status === 'skipped');
   const correctChoiceIndex = question.correctAnswer
     ? question.choices?.findIndex(
         (choice) => normalizeAnswer(choice.label) === normalizeAnswer(question.correctAnswer ?? ''),

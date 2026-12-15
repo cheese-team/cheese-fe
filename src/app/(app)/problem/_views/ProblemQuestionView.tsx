@@ -57,7 +57,7 @@ export default function ProblemQuestionView({
     <main className="bg-bg-1 relative flex h-[100cqh] min-h-0 flex-col overflow-clip">
       <ProblemSolvingHeader
         title={
-          isReviewMode
+          controller.isReviewMode
             ? '최종 결과로 돌아가기'
             : `${String(question.no).padStart(2, '0')}. ${question.title}`
         }
@@ -73,11 +73,12 @@ export default function ProblemQuestionView({
         <div className="flex min-h-full items-center justify-center py-[60px]">
           {controller.isHydrated && (
             <ProblemQuestionCard
-              key={`${question.id}:${isReviewMode}`}
+              key={`${question.id}:${controller.isReviewMode}`}
               question={question}
               attempt={controller.attempt}
               isLastQuestion={controller.isLastQuestion}
-              isReviewMode={isReviewMode}
+              canMoveNext={controller.canMoveNext}
+              isReviewMode={controller.isReviewMode}
               isBusy={controller.isBusy}
               isSubmitting={controller.isSubmitting}
               isRetrying={controller.isRetrying}
@@ -100,7 +101,7 @@ export default function ProblemQuestionView({
           previousHref: controller.previousHref,
           nextHref: controller.nextHref,
           previousDisabled: !controller.previousHref,
-          nextDisabled: false,
+          nextDisabled: !controller.nextHref,
           onExitClick: controller.handleOpenExitModal,
         }}
         questionHrefSuffix={controller.reviewQuery}

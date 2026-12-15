@@ -15,6 +15,7 @@ import ProblemSolvingHeader from '../_components/ProblemSolvingHeader';
 import { useProblemSolvingSession } from '../_contexts/ProblemSolvingSessionContext';
 import type { ProblemResultRow } from '../_types/problemSolving';
 import { formatElapsedTime } from '../_utils/formatElapsedTime';
+import { canViewProblemResult } from '../_utils/problemNavigation';
 
 type ProblemResultViewProps = {
   problemSetId: string;
@@ -32,34 +33,47 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
     problemSetId,
     enabled: currentUserQuery.isSuccess,
   });
+  const canViewResult =
+    currentUserQuery.isSuccess &&
+    detailQuery.isSuccess &&
+    canViewProblemResult(detailQuery.data.questions);
   const resultQuery = useProblemSetResult({
     problemSetId,
-    enabled: currentUserQuery.isSuccess,
+    enabled: canViewResult,
   });
   const retryProblemSetMutation = useRetryProblemSetMutation();
+  const result =
+    canViewResult &&
+    resultQuery.data &&
+    canViewProblemResult(resultQuery.data.questions, resultQuery.data.awaitingSelfGradeCount)
+      ? resultQuery.data
+      : undefined;
+  const error =
+    currentUserQuery.error ?? detailQuery.error ?? (canViewResult ? resultQuery.error : null);
 
   useEffect(() => {
-    if (isHydrated) {
+    if (isHydrated && result && !error) {
       finishSession();
     }
-  }, [finishSession, isHydrated]);
+  }, [finishSession, isHydrated, result, error]);
 
-  const error = currentUserQuery.error ?? detailQuery.error ?? resultQuery.error;
   const isLoading =
     !error &&
     (currentUserQuery.isPending ||
-      (Boolean(userId) && (detailQuery.isPending || resultQuery.isPending)));
+      (Boolean(userId) && (detailQuery.isPending || (canViewResult && resultQuery.isPending))));
 
-  if (isLoading) {
+  const isRestarting = retryProblemSetMutation.isPending || retryProblemSetMutation.isSuccess;
+  if (isLoading || isRestarting) {
     return (
       <main className="bg-bg-1 flex min-h-[100cqh] items-center justify-center text-[16px] font-medium text-gray-600">
-        풀이 결과를 불러오는 중입니다.
+        <p role="status">
+          {isRestarting ? '문제집을 다시 시작하는 중입니다.' : '풀이 결과를 불러오는 중입니다.'}
+        </p>
       </main>
     );
   }
 
   const detail = detailQuery.data;
-  const result = resultQuery.data;
   if (!userId || !detail || !result || error) {
     return (
       <main className="bg-bg-1 flex min-h-[100cqh] flex-col items-center justify-center gap-4 text-[16px] font-medium text-gray-600">

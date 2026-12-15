@@ -15,6 +15,11 @@ import { useProblemQuestion, useProblemSetDetail } from '@/queries/problem/usePr
 import { useProblemSolvingSession } from '../_contexts/ProblemSolvingSessionContext';
 import type { ProblemAttempt, ProblemSolveStatus } from '../_types/problemSolving';
 import { mapProblemAttempt } from '../_utils/mapProblemAttempt';
+import {
+  canViewProblemResult,
+  getNextProblemQuestion,
+  isProblemQuestionComplete,
+} from '../_utils/problemNavigation';
 import { resolveProblemAttempt } from '../_utils/resolveProblemAttempt';
 import { resolveProblemQuestionState } from '../_utils/resolveProblemQuestionState';
 
@@ -30,7 +35,7 @@ type GradedStatus = Exclude<ProblemSolveStatus, 'pending'>;
 export function useProblemQuestionController({
   problemSetId,
   questionId,
-  isReviewMode = false,
+  isReviewMode: reviewRequested = false,
 }: UseProblemQuestionControllerOptions) {
   const router = useRouter();
   const {
@@ -75,6 +80,10 @@ export function useProblemQuestionController({
 
   const state = resolveProblemQuestionState(currentUserQuery, detailQuery, questionQuery);
   const readyQuestion = state.status === 'ready' ? state.question : undefined;
+  const isCurrentComplete = readyQuestion !== undefined && isProblemQuestionComplete(readyQuestion);
+  const canViewResult =
+    state.status === 'ready' && isCurrentComplete && canViewProblemResult(state.detail.questions);
+  const isReviewMode = reviewRequested && canViewResult;
   const apiAttempt = useMemo(
     () => (readyQuestion ? mapProblemAttempt(readyQuestion) : undefined),
     [readyQuestion],
@@ -115,33 +124,25 @@ export function useProblemQuestionController({
 
   const { userId, detail, question, questionIndex } = state;
   const previousQuestion = detail.questions[questionIndex - 1];
-  const sequentialNextQuestion = detail.questions[questionIndex + 1];
-  const nextQuestion =
-    sequentialNextQuestion ??
-    (!isReviewMode
-      ? detail.questions.find(
-          (item) =>
-            item.id !== question.id &&
-            item.status === 'notStarted' &&
-            !attempts[item.id]?.submitted,
-        )
-      : undefined);
+  const nextQuestion = getNextProblemQuestion(detail.questions, questionIndex);
   const isLastQuestion = !nextQuestion;
   const reviewQuery = isReviewMode ? '?from=result' : '';
+  const resultHref = `/problem/${problemSetId}/result`;
+  const nextHref = nextQuestion
+    ? `/problem/${problemSetId}/questions/${nextQuestion.id}${reviewQuery}`
+    : canViewResult
+      ? resultHref
+      : undefined;
+  const canMoveNext = isCurrentComplete && Boolean(nextHref);
   const attempt = resolveProblemAttempt({
     serverAttempt: apiAttempt,
     sessionAttempt: attempts[question.id],
   });
 
   const handleNext = () => {
-    if (isBusy) return;
-    if (!nextQuestion) {
-      finishSession();
-      router.push(`/problem/${problemSetId}/result`);
-      return;
-    }
-
-    router.push(`/problem/${problemSetId}/questions/${nextQuestion.id}${reviewQuery}`);
+    if (isBusy || !canMoveNext || !nextHref) return;
+    if (isLastQuestion) finishSession();
+    router.push(nextHref);
   };
 
   const handleOpenToc = () => {
@@ -167,7 +168,7 @@ export function useProblemQuestionController({
     if (isBusy) return;
     if (isReviewMode) {
       pauseSession();
-      router.push(`/problem/${problemSetId}/result`);
+      router.push(resultHref);
       return;
     }
 
@@ -176,6 +177,7 @@ export function useProblemQuestionController({
 
   const handleSaveAndNavigate = async (href: string) => {
     if (isBusy || navigationPending.current) return;
+    if (href === resultHref && !canViewResult) return;
     navigationPending.current = true;
 
     try {
@@ -296,16 +298,16 @@ export function useProblemQuestionController({
     isSubmitting: submitAnswerMutation.isPending,
     isRetrying: retryQuestionMutation.isPending,
     isLastQuestion,
+    canMoveNext,
+    isReviewMode,
     isTocOpen,
     isExitModalOpen,
     reviewQuery,
-    backHref: isReviewMode ? `/problem/${problemSetId}/result` : `/problem/${problemSetId}`,
+    backHref: isReviewMode ? resultHref : `/problem/${problemSetId}`,
     previousHref: previousQuestion
       ? `/problem/${problemSetId}/questions/${previousQuestion.id}${reviewQuery}`
       : undefined,
-    nextHref: nextQuestion
-      ? `/problem/${problemSetId}/questions/${nextQuestion.id}${reviewQuery}`
-      : `/problem/${problemSetId}/result`,
+    nextHref,
     handleNext,
     handleOpenToc,
     handleCloseToc,
