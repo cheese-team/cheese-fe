@@ -178,6 +178,10 @@ export function useProblemQuestionController({
   const handleSaveAndNavigate = async (href: string) => {
     if (isBusy || navigationPending.current) return;
     if (href === resultHref && !canViewResult) return;
+    if (href === `/problem/${problemSetId}/questions/${question.id}${reviewQuery}`) {
+      handleCloseToc();
+      return;
+    }
     navigationPending.current = true;
 
     try {
