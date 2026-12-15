@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+
+import { memoQueryKeys, refreshMemoLists } from '../src/queries/memo/memoQueryKeys.ts';
+
+test('같은 사용자의 목록·휴지통·위젯은 따로 보관하고 변경 후 함께 무효화한다', async (t) => {
+  const client = new QueryClient();
+  t.after(() => client.clear());
+  const sources = ['active', 'deleted', 'widget'];
+  const otherUserKey = memoQueryKeys.list('B', 'active');
+  client.setQueryData(otherUserKey, ['B']);
+
+  for (const source of sources) {
+    client.setQueryData(memoQueryKeys.list('A', source), [source]);
+  }
+  await client.invalidateQueries({ queryKey: memoQueryKeys.data('A') });
+
+  for (const source of sources) {
+    const key = memoQueryKeys.list('A', source);
+    assert.deepEqual(client.getQueryData(key), [source]);
+    assert.equal(client.getQueryState(key).isInvalidated, true);
+  }
+  assert.equal(client.getQueryState(otherUserKey).isInvalidated, false);
+});
+
+test('수정 후 닫힌 위젯의 이전 본문은 비우고 열려 있는 목록만 다시 조회한다', async (t) => {
+  const client = new QueryClient();
+  const calls = [];
+  const observe = (source, enabled) => {
+    const queryKey = memoQueryKeys.list('A', source);
+    client.setQueryData(queryKey, ['old']);
+    const observer = new QueryObserver(client, {
+      queryKey,
+      enabled,
+      staleTime: Infinity,
+      queryFn: async () => {
+        calls.push(source);
+        return ['new'];
+      },
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    t.after(unsubscribe);
+    return queryKey;
+  };
+  const active = observe('active', true);
+  const widget = observe('widget', false);
+  const trash = memoQueryKeys.list('A', 'deleted');
+  const other = memoQueryKeys.list('B', 'active');
+  client.setQueryData(trash, ['deleted']);
+  client.setQueryData(other, ['B']);
+
+  await refreshMemoLists(client, 'A');
+  assert.deepEqual(calls, ['active']);
+  assert.deepEqual(client.getQueryData(active), ['new']);
+  assert.equal(client.getQueryData(widget), undefined);
+  assert.equal(client.getQueryData(trash), undefined);
+  assert.deepEqual(client.getQueryData(other), ['B']);
+  t.after(() => client.clear());
+});
+
+test('삭제 전에 시작한 휴지통 첫 조회가 늦게 끝나도 갱신 결과를 덮지 않는다', async (t) => {
+  const client = new QueryClient();
+  const queryKey = memoQueryKeys.list('A', 'deleted');
+  const first = Promise.withResolvers();
+  let calls = 0;
+  const observer = new QueryObserver(client, {
+    queryKey,
+    queryFn: () => (++calls === 1 ? first.promise : Promise.resolve(['deleted'])),
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  t.after(() => {
+    unsubscribe();
+    client.clear();
+  });
+  const refresh = refreshMemoLists(client, 'A');
+  first.resolve([]);
+  await refresh;
+  assert.equal(calls, 2);
+  assert.deepEqual(client.getQueryData(queryKey), ['deleted']);
+});

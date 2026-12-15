@@ -13,22 +13,25 @@ import {
   type MemoFilter,
   type MemoSortOrder,
 } from '../_lib/memoList';
-import { useMemoStore, type MemoSavePayload } from '../_store/MemoStoreProvider';
+import { useMemoSession, useMemoStore, type MemoSavePayload } from '../_store/MemoStoreProvider';
 import type { Memo } from '../_types/memo';
 
 const PAGE_SIZE = 15;
 
 export function MemoPageView() {
-  const { sessionUserId } = useMemoStore();
+  const { sessionUserId } = useMemoSession();
   return <MemoPageContent key={sessionUserId} />;
 }
 
 function MemoPageContent() {
+  const [filter, setFilter] = useState<MemoFilter>('all');
   const {
     memos,
     selectedIds,
     isLoading,
+    isLoadError,
     errorMessage,
+    getMemoForEdit,
     saveMemo,
     toggleSelectMemo,
     selectMemos,
@@ -37,9 +40,7 @@ function MemoPageContent() {
     deleteSelectedMemos,
     restoreMemo,
     permanentDeleteMemo,
-  } = useMemoStore();
-
-  const [filter, setFilter] = useState<MemoFilter>('all');
+  } = useMemoStore(filter === 'deleted' ? 'deleted' : 'active');
   const [sortOrder, setSortOrder] = useState<MemoSortOrder>('latest');
   const [searchValue, setSearchValue] = useState('');
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -49,6 +50,7 @@ function MemoPageContent() {
 
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const editorRequest = useRef(0);
 
   const selectedCount = useMemo(
     () => memos.filter((memo) => selectedIds.has(memo.id) && !memo.deleted).length,
@@ -117,9 +119,9 @@ function MemoPageContent() {
     void togglePinMemo(id);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleItemAction = async (id: string, action: typeof deleteMemo) => {
     setIsDeleteSelectedWarningVisible(false);
-    const status = await deleteMemo(id);
+    const status = await action(id);
 
     if (status === 'success' || status === 'not-found') {
       resetVisibleMemos();
@@ -143,31 +145,23 @@ function MemoPageContent() {
     }
   };
 
-  const handleRestore = (id: string) => {
-    void restoreMemo(id).then((status) => {
-      if (status === 'success' || status === 'not-found') {
-        resetVisibleMemos();
-      }
-    });
-  };
-
-  const handlePermanentDelete = (id: string) => {
-    void permanentDeleteMemo(id).then((status) => {
-      if (status === 'success' || status === 'not-found') {
-        resetVisibleMemos();
-      }
-    });
-  };
+  const handleDelete = (id: string) => handleItemAction(id, deleteMemo);
+  const handleRestore = (id: string) => void handleItemAction(id, restoreMemo);
+  const handlePermanentDelete = (id: string) => void handleItemAction(id, permanentDeleteMemo);
 
   const handleOpenCreateEditor = () => {
+    editorRequest.current++;
     setIsDeleteSelectedWarningVisible(false);
     setEditingMemo(null);
     setIsEditorOpen(true);
   };
 
-  const handleOpenEditEditor = (memo: Memo) => {
+  const handleOpenEditEditor = async (memo: Memo) => {
+    const request = ++editorRequest.current;
+    const current = await getMemoForEdit(memo.id);
+    if (!current || request !== editorRequest.current) return;
     setIsDeleteSelectedWarningVisible(false);
-    setEditingMemo(memo);
+    setEditingMemo(current);
     setIsEditorOpen(true);
   };
 
@@ -212,21 +206,14 @@ function MemoPageContent() {
 
   return (
     <main className="relative flex h-[100cqh] min-h-0 min-w-[320px] flex-col overflow-hidden bg-white">
-      {errorMessage ? (
+      {errorMessage || isDeleteSelectedWarningVisible ? (
         <div
           role="alert"
-          aria-live="assertive"
-          className="bg-tag-red-100 text-error absolute top-[20px] left-1/2 z-[60] flex min-h-[44px] -translate-x-1/2 items-center rounded-[8px] px-[18px] py-[10px] text-[14px] leading-[20px] font-medium whitespace-nowrap shadow-[0_6px_20px_rgba(15,23,42,0.14)]"
+          className="bg-tag-red-100 text-feedback-error shadow-feedback pointer-events-none absolute top-5 left-1/2 z-[60] flex min-h-11 w-max max-w-[calc(100%-48px)] -translate-x-1/2 items-center rounded-lg px-[18px] py-2.5 text-sm font-medium wrap-anywhere break-keep"
         >
-          {errorMessage}
-        </div>
-      ) : isDeleteSelectedWarningVisible ? (
-        <div
-          role="alert"
-          aria-live="assertive"
-          className="bg-tag-red-100 text-error pointer-events-none absolute top-[20px] left-1/2 z-[60] flex min-h-[44px] -translate-x-1/2 items-center rounded-[8px] px-[18px] py-[10px] text-[14px] leading-[20px] font-medium whitespace-nowrap shadow-[0_6px_20px_rgba(15,23,42,0.14)]"
-        >
-          선택한 메모를 삭제하시겠습니까? 삭제 버튼을 한 번 더 눌러주세요.
+          {isDeleteSelectedWarningVisible
+            ? '선택한 메모를 삭제하시겠습니까? 삭제 버튼을 한 번 더 눌러주세요.'
+            : errorMessage}
         </div>
       ) : null}
 
@@ -251,13 +238,15 @@ function MemoPageContent() {
         data-page-scroll
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-[80px] [scrollbar-width:none] xl:px-[56px] [&::-webkit-scrollbar]:hidden"
       >
-        {isLoading ? (
-          <section className="mx-auto flex h-[320px] max-w-[1320px] items-center justify-center rounded-[10px] border border-gray-300 bg-white">
-            <p className="text-[15px] font-medium text-gray-500">메모를 불러오는 중...</p>
-          </section>
-        ) : filteredMemos.length === 0 ? (
-          <section className="mx-auto flex h-[320px] max-w-[1320px] items-center justify-center rounded-[10px] border border-gray-300 bg-white">
-            <p className="text-[15px] font-medium text-gray-500">조건에 맞는 메모가 없습니다.</p>
+        {isLoading || filteredMemos.length === 0 ? (
+          <section className="rounded-panel border-border bg-bg-white mx-auto flex h-[320px] max-w-[1320px] items-center justify-center border">
+            <p role="status" className="text-[15px] font-medium text-gray-700">
+              {isLoading
+                ? '메모를 불러오는 중...'
+                : isLoadError
+                  ? '메모 목록을 불러오지 못했습니다.'
+                  : '조건에 맞는 메모가 없습니다.'}
+            </p>
           </section>
         ) : (
           <>

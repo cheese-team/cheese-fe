@@ -2,36 +2,23 @@ import { useQuery } from '@tanstack/react-query';
 
 import { getMemos, getWidgetMemos } from '@/api/memo.api';
 
-import { memoQueryKeys } from './memoQueryKeys';
-
-import type { Memo } from '@/app/(app)/memo/_types/memo';
+import { memoQueryKeys, type MemoSource } from './memoQueryKeys';
 
 const WIDGET_MEMO_LIMIT = 5;
 
 type UseMemosParams = {
+  userId: string | undefined;
+  source: MemoSource;
   enabled: boolean;
 };
 
-export type MemoQueryData = {
-  memos: Memo[];
-  widgetMemos: Memo[];
-};
-
-export function useMemos({ enabled }: UseMemosParams) {
+export function useMemos({ userId, source, enabled }: UseMemosParams) {
   return useQuery({
-    queryKey: memoQueryKeys.data(),
-    queryFn: async ({ signal }): Promise<MemoQueryData> => {
-      const [activeMemos, deletedMemos, widgetMemos] = await Promise.all([
-        getMemos({ signal }),
-        getMemos({ deleted: true, signal }),
-        getWidgetMemos({ limit: WIDGET_MEMO_LIMIT, signal }),
-      ]);
-
-      return {
-        memos: [...activeMemos, ...deletedMemos],
-        widgetMemos,
-      };
-    },
-    enabled,
+    queryKey: memoQueryKeys.list(userId, source),
+    queryFn: ({ signal }) =>
+      source === 'widget'
+        ? getWidgetMemos({ limit: WIDGET_MEMO_LIMIT, signal })
+        : getMemos({ deleted: source === 'deleted', signal }),
+    enabled: Boolean(userId) && enabled,
   });
 }

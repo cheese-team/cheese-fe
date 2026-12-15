@@ -17,7 +17,7 @@ import { cn } from '@/lib/cn';
 
 import { getMemoPreview, stripHtml } from '@/lib/textPreview';
 import { finishMemoWidgetDraft, type MemoWidgetDraft } from '../_lib/memoWidgetDraft';
-import { useMemoStore } from '../_store/MemoStoreProvider';
+import { useMemoSession, useMemoStore } from '../_store/MemoStoreProvider';
 import type { Memo } from '../_types/memo';
 
 function MemoWidgetHeaderArrow() {
@@ -212,15 +212,24 @@ function WidgetMemoCard({
 }
 
 export function MemoFloatingWidget() {
-  const store = useMemoStore();
-  return <MemoWidgetPanel key={store.sessionUserId} store={store} />;
+  const { sessionUserId } = useMemoSession();
+  return <MemoWidgetPanel key={sessionUserId} />;
 }
 
-function MemoWidgetPanel({ store }: { store: ReturnType<typeof useMemoStore> }) {
+function MemoWidgetPanel() {
   const pathname = usePathname();
   const shouldHideWidget = pathname.startsWith('/mypage');
   const [open, setOpen] = useState(false);
-  const { widgetMemos, isLoading, errorMessage, saveMemo, togglePinMemo, deleteMemo } = store;
+  const {
+    memos: widgetMemos,
+    widgetEditRef,
+    isLoading,
+    isLoadError,
+    errorMessage,
+    saveMemo,
+    togglePinMemo,
+    deleteMemo,
+  } = useMemoStore('widget', open && !shouldHideWidget);
   const [activeDraft, setActiveDraft] = useState<MemoWidgetDraft | null>(null);
   const [expandedMemoId, setExpandedMemoId] = useState<string | null>(null);
   const [isDraftPending, setIsDraftPending] = useState(false);
@@ -294,6 +303,15 @@ function MemoWidgetPanel({ store }: { store: ReturnType<typeof useMemoStore> }) 
     const finished = await finishDraft('save');
     return finished && requestId === nextEditorRef.current;
   }, [finishDraft]);
+
+  const editingId = activeDraft?.original?.id;
+  useEffect(() => {
+    if (!editingId) return;
+    widgetEditRef.current = { id: editingId, finish: finishBeforeAction };
+    return () => {
+      widgetEditRef.current = null;
+    };
+  }, [editingId, finishBeforeAction, widgetEditRef]);
 
   const handleOpenDraft = async (memo?: Memo) => {
     if (isLoading || !(await finishBeforeAction())) return;
@@ -405,7 +423,7 @@ function MemoWidgetPanel({ store }: { store: ReturnType<typeof useMemoStore> }) 
                     />
                   );
                 })
-              ) : !showDraftFirst && !errorMessage ? (
+              ) : !showDraftFirst && !isLoadError ? (
                 <div className="rounded-panel flex h-[160px] items-center justify-center border border-gray-300 bg-gray-50">
                   <p className="text-[14px] leading-[20px] font-medium text-gray-700">
                     작성된 메모가 없습니다.
