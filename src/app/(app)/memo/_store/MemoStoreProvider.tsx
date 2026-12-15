@@ -14,11 +14,9 @@ import {
 } from '@/queries/memo/useMemoMutations';
 import { useMemos } from '@/queries/memo/useMemos';
 
-import type { Memo, MemoSavePayload } from '../_types/memo';
+import type { Memo, MemoMutationStatus, MemoSavePayload } from '../_types/memo';
 
 export type { MemoSavePayload } from '../_types/memo';
-
-type MemoMutationStatus = 'success' | 'not-found' | 'loading' | 'cancelled' | 'error';
 
 type MemoSelectionState = {
   ownerUserId: string | null;
@@ -26,12 +24,13 @@ type MemoSelectionState = {
 };
 
 type MemoStoreContextValue = {
+  sessionUserId: string | undefined;
   memos: Memo[];
   selectedIds: ReadonlySet<string>;
   widgetMemos: Memo[];
   isLoading: boolean;
   errorMessage: string | null;
-  saveMemo: (memo: MemoSavePayload) => Promise<MemoMutationStatus>;
+  saveMemo: (memo: MemoSavePayload, original?: Memo) => Promise<MemoMutationStatus>;
   toggleSelectMemo: (id: string) => void;
   selectMemos: (ids: string[], selected: boolean) => void;
   togglePinMemo: (id: string) => Promise<MemoMutationStatus>;
@@ -159,7 +158,7 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const saveMemo = useCallback(
-    async (nextMemo: MemoSavePayload): Promise<MemoMutationStatus> => {
+    async (nextMemo: MemoSavePayload, original?: Memo): Promise<MemoMutationStatus> => {
       if (isMemoLoading) {
         return 'loading';
       }
@@ -168,7 +167,10 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
         return 'error';
       }
 
-      const currentMemo = nextMemo.id ? memos.find((memo) => memo.id === nextMemo.id) : undefined;
+      const currentMemo = nextMemo.id
+        ? (memos.find((memo) => memo.id === nextMemo.id) ??
+          (original?.id === nextMemo.id ? original : undefined))
+        : undefined;
 
       if (nextMemo.id && !currentMemo) {
         return 'not-found';
@@ -438,6 +440,7 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
+      sessionUserId,
       memos,
       selectedIds,
       widgetMemos,
@@ -453,6 +456,7 @@ export function MemoStoreProvider({ children }: { children: ReactNode }) {
       permanentDeleteMemo,
     }),
     [
+      sessionUserId,
       memos,
       selectedIds,
       widgetMemos,

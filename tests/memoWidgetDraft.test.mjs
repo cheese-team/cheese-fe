@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { stripHtml } from '../src/lib/textPreview.ts';
-import { getMemoWidgetSavePayload } from '../src/app/(app)/memo/_lib/memoWidgetDraft.ts';
+import {
+  finishMemoWidgetDraft,
+  getMemoWidgetSavePayload,
+} from '../src/app/(app)/memo/_lib/memoWidgetDraft.ts';
 
 const original = {
   id: 'memo-1',
@@ -67,4 +70,52 @@ test('빈 신규 메모는 무시하고 본문만 작성한 경우 기본 제목
   assert.equal(payload.id, undefined);
   assert.equal(payload.title, '제목');
   assert.equal(payload.content, '<p>새 메모</p>');
+});
+
+test('위젯 저장이 지연되거나 실패하면 기존 초안을 유지하고 재저장 성공 시에만 비운다', async (t) => {
+  const changed = { ...draft, title: '새 제목', pinned: true };
+  const saveMemo = t.mock.fn(async () => 'loading');
+  const actions = { saveMemo, deleteMemo: t.mock.fn() };
+  assert.equal(await finishMemoWidgetDraft(changed, 'save', actions), changed);
+
+  saveMemo.mock.mockImplementation(async () => 'error');
+  const retained = await finishMemoWidgetDraft(changed, 'save', actions);
+  assert.deepEqual(retained, { ...changed, needsResave: true });
+  assert.equal(saveMemo.mock.calls[1].arguments[1], original);
+
+  saveMemo.mock.mockImplementation(async () => 'success');
+  const reverted = { ...retained, title: original.title, pinned: original.pinned };
+  assert.equal(await finishMemoWidgetDraft(reverted, 'save', actions), null);
+  assert.equal(saveMemo.mock.calls[2].arguments[0].content, original.content);
+  assert.equal(actions.deleteMemo.mock.callCount(), 0);
+});
+
+test('수정 중 원본이 사라지면 입력을 보존하고 사용자가 버릴 때 삭제를 재요청하지 않는다', async (t) => {
+  const changed = { ...draft, content: '작성 중' };
+  const actions = {
+    saveMemo: async () => 'not-found',
+    deleteMemo: t.mock.fn(async () => 'not-found'),
+  };
+  const retained = await finishMemoWidgetDraft(changed, 'save', actions);
+  assert.deepEqual(retained, { ...changed, isMissing: true, needsResave: true });
+  assert.equal(await finishMemoWidgetDraft(retained, 'delete', actions), null);
+  assert.equal(actions.deleteMemo.mock.callCount(), 0);
+  assert.equal(await finishMemoWidgetDraft(changed, 'delete', actions), null);
+  assert.equal(actions.deleteMemo.mock.callCount(), 1);
+});
+
+test('위젯 삭제에 실패하면 입력값을 유지하고 새 초안 취소는 서버로 보내지 않는다', async (t) => {
+  const changed = { ...draft, content: '작성 중' };
+  const deleteMemo = t.mock.fn(async () => {
+    throw new Error('삭제 실패');
+  });
+  const actions = { saveMemo: t.mock.fn(), deleteMemo };
+  assert.equal(await finishMemoWidgetDraft(changed, 'delete', actions), changed);
+  assert.deepEqual(deleteMemo.mock.calls[0].arguments, [original.id]);
+  assert.equal(
+    await finishMemoWidgetDraft({ ...changed, original: undefined }, 'delete', actions),
+    null,
+  );
+  assert.equal(deleteMemo.mock.callCount(), 1);
+  assert.equal(actions.saveMemo.mock.callCount(), 0);
 });

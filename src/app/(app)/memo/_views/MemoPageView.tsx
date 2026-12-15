@@ -19,6 +19,11 @@ import type { Memo } from '../_types/memo';
 const PAGE_SIZE = 15;
 
 export function MemoPageView() {
+  const { sessionUserId } = useMemoStore();
+  return <MemoPageContent key={sessionUserId} />;
+}
+
+function MemoPageContent() {
   const {
     memos,
     selectedIds,

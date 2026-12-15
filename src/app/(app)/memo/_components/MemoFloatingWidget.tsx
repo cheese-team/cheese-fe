@@ -16,7 +16,7 @@ import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import { cn } from '@/lib/cn';
 
 import { getMemoPreview, stripHtml } from '@/lib/textPreview';
-import { getMemoWidgetSavePayload, type MemoWidgetDraft } from '../_lib/memoWidgetDraft';
+import { finishMemoWidgetDraft, type MemoWidgetDraft } from '../_lib/memoWidgetDraft';
 import { useMemoStore } from '../_store/MemoStoreProvider';
 import type { Memo } from '../_types/memo';
 
@@ -86,22 +86,28 @@ function WidgetCircleButton({
 function WidgetMemoEditorCard({
   draft,
   editorRef,
+  isPending,
   onChangeDraft,
   onTogglePin,
   onDelete,
 }: {
   draft: MemoWidgetDraft;
-  editorRef: RefObject<HTMLDivElement | null>;
+  editorRef: RefObject<HTMLFieldSetElement | null>;
+  isPending: boolean;
   onChangeDraft: (nextDraft: MemoWidgetDraft) => void;
   onTogglePin: () => void;
   onDelete: () => void;
 }) {
   return (
-    <article
+    <fieldset
       ref={editorRef}
-      className="relative box-border h-[124px] w-full rounded-[10px] border border-gray-300 bg-white px-[16px] py-[14px]"
+      disabled={isPending}
+      aria-busy={isPending}
+      aria-label="메모 편집"
+      className="rounded-panel relative box-border h-[124px] w-full min-w-0 border border-gray-300 bg-white px-[16px] py-[14px] disabled:opacity-60"
     >
       <input
+        aria-label="메모 제목"
         value={draft.title}
         onChange={(event) =>
           onChangeDraft({
@@ -115,6 +121,7 @@ function WidgetMemoEditorCard({
       />
 
       <textarea
+        aria-label="메모 내용"
         value={draft.content}
         onChange={(event) =>
           onChangeDraft({
@@ -143,7 +150,7 @@ function WidgetMemoEditorCard({
           <MemoDeleteIcon className="h-[16px] w-[16px]" aria-hidden="true" />
         </WidgetActionButton>
       </div>
-    </article>
+    </fieldset>
   );
 }
 
@@ -165,7 +172,7 @@ function WidgetMemoCard({
   const preview = getMemoPreview(memo);
 
   return (
-    <article className="box-border w-full rounded-[10px] border border-gray-300 bg-white px-[16px] py-[14px] transition-colors hover:bg-gray-100">
+    <article className="rounded-panel box-border w-full border border-gray-300 bg-white px-[16px] py-[14px] transition-colors hover:bg-gray-100">
       <button type="button" onClick={onToggleExpand} className="block w-full text-left">
         <h3 className="truncate text-[14px] leading-[20px] font-bold text-gray-950">
           {preview.title}
@@ -205,51 +212,71 @@ function WidgetMemoCard({
 }
 
 export function MemoFloatingWidget() {
-  const pathname = usePathname();
-  const { widgetMemos, isLoading, errorMessage, saveMemo, togglePinMemo, deleteMemo } =
-    useMemoStore();
+  const store = useMemoStore();
+  return <MemoWidgetPanel key={store.sessionUserId} store={store} />;
+}
 
+function MemoWidgetPanel({ store }: { store: ReturnType<typeof useMemoStore> }) {
+  const pathname = usePathname();
+  const shouldHideWidget = pathname.startsWith('/mypage');
   const [open, setOpen] = useState(false);
+  const { widgetMemos, isLoading, errorMessage, saveMemo, togglePinMemo, deleteMemo } = store;
   const [activeDraft, setActiveDraft] = useState<MemoWidgetDraft | null>(null);
   const [expandedMemoId, setExpandedMemoId] = useState<string | null>(null);
+  const [isDraftPending, setIsDraftPending] = useState(false);
 
   const activeDraftRef = useRef<MemoWidgetDraft | null>(null);
-  const activeEditorRef = useRef<HTMLDivElement | null>(null);
+  const activeEditorRef = useRef<HTMLFieldSetElement | null>(null);
+  const pendingRef = useRef<Promise<boolean> | null>(null);
+  const nextEditorRef = useRef(0);
 
-  const shouldHideWidget = pathname.startsWith('/mypage');
   const hasDraft = activeDraft !== null;
-  const isCreating = activeDraft && !activeDraft.original;
+  const showDraftFirst =
+    activeDraft && !widgetMemos.some((memo) => memo.id === activeDraft.original?.id);
 
   const handleChangeDraft = useCallback((draft: MemoWidgetDraft | null) => {
     activeDraftRef.current = draft;
     setActiveDraft(draft);
   }, []);
 
+  const finishDraft = useCallback(
+    (action: 'save' | 'delete') => {
+      if (pendingRef.current) return pendingRef.current;
+      const currentDraft = activeDraftRef.current;
+      if (!currentDraft) return true;
+
+      setIsDraftPending(true);
+      const request = finishMemoWidgetDraft(currentDraft, action, { saveMemo, deleteMemo }).then(
+        (remainingDraft) => {
+          handleChangeDraft(remainingDraft);
+          setIsDraftPending(false);
+          pendingRef.current = null;
+          return remainingDraft === null;
+        },
+      );
+      pendingRef.current = request;
+      return request;
+    },
+    [handleChangeDraft, saveMemo, deleteMemo],
+  );
+
   const commitActiveDraft = useCallback(() => {
-    const currentDraft = activeDraftRef.current;
-
-    if (!currentDraft) return;
-
-    handleChangeDraft(null);
-
-    const payload = getMemoWidgetSavePayload(currentDraft);
-    if (!payload) return;
-
-    void saveMemo(payload).then((status) => {
-      if ((status === 'error' || status === 'loading') && activeDraftRef.current === null) {
-        // 고정 요청만 실패해도 제목과 본문은 이미 서버에 반영됐을 수 있다.
-        handleChangeDraft(
-          status === 'error' ? { ...currentDraft, needsResave: true } : currentDraft,
-        );
-      }
-    });
-  }, [handleChangeDraft, saveMemo]);
+    nextEditorRef.current++;
+    void finishDraft('save');
+  }, [finishDraft]);
 
   useEffect(() => {
-    if (!hasDraft) return;
+    if (!hasDraft || !open || shouldHideWidget) return;
 
     const handlePointerDown = (event: MouseEvent) => {
       if (event.target instanceof Node && activeEditorRef.current?.contains(event.target)) return;
+      // 위젯 버튼은 클릭 시 한 번만 처리한다. mousedown에서 먼저 저장하면 실패 직후 다시 요청할 수 있다.
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[data-memo-widget] button, [data-memo-widget] a')
+      ) {
+        return;
+      }
 
       commitActiveDraft();
     };
@@ -259,12 +286,17 @@ export function MemoFloatingWidget() {
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
     };
-  }, [hasDraft, commitActiveDraft]);
+  }, [hasDraft, open, shouldHideWidget, commitActiveDraft]);
 
-  const handleOpenDraft = (memo?: Memo) => {
-    if (isLoading) return;
+  // 저장 중 연달아 누른 동작 중 마지막 요청만 실행한다. 실패하면 초안과 오류를 함께 유지한다.
+  const finishBeforeAction = useCallback(async () => {
+    const requestId = ++nextEditorRef.current;
+    const finished = await finishDraft('save');
+    return finished && requestId === nextEditorRef.current;
+  }, [finishDraft]);
 
-    commitActiveDraft();
+  const handleOpenDraft = async (memo?: Memo) => {
+    if (isLoading || !(await finishBeforeAction())) return;
 
     const content = memo ? stripHtml(memo.content) : '';
     setExpandedMemoId(null);
@@ -286,37 +318,41 @@ export function MemoFloatingWidget() {
   };
 
   const handleDeleteDraft = () => {
-    const memoId = activeDraftRef.current?.original?.id;
-
-    if (memoId) {
-      void deleteMemo(memoId);
-    }
-
-    handleChangeDraft(null);
+    nextEditorRef.current++;
+    void finishDraft('delete');
   };
 
-  const handleCloseWidget = () => {
-    commitActiveDraft();
-    setOpen(false);
+  const handleCloseWidget = async () => {
+    if (await finishBeforeAction()) setOpen(false);
   };
 
   if (shouldHideWidget) {
     return null;
   }
 
+  const editor = activeDraft && (
+    <WidgetMemoEditorCard
+      key={activeDraft.original?.id}
+      draft={activeDraft}
+      editorRef={activeEditorRef}
+      isPending={isDraftPending}
+      onChangeDraft={handleChangeDraft}
+      onTogglePin={handleToggleDraftPin}
+      onDelete={handleDeleteDraft}
+    />
+  );
+
   return (
     <>
       {open ? (
         <aside
           data-memo-widget="open"
-          className="fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] max-h-[calc(100dvh-30px)] w-[450px] max-w-[calc(100%-30px)] flex-col rounded-[20px] border border-gray-300 bg-white px-[20px] py-[min(4dvh,20px)] max-md:z-50"
+          className="shadow-memo-widget fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] max-h-[calc(100dvh-30px)] w-[450px] max-w-[calc(100%-30px)] flex-col rounded-[25px] border border-gray-300 bg-white px-[20px] py-[min(4dvh,20px)] max-md:z-50"
         >
-          <header className="mb-[18px] flex h-[28px] shrink-0 items-center">
+          <header className="mb-2.5 flex h-8 shrink-0 items-center">
             <Link
               href="/memo"
-              onClick={() => {
-                commitActiveDraft();
-              }}
+              onClick={commitActiveDraft}
               className="flex h-[24px] items-center gap-[8px]"
             >
               <h2 className="text-[16px] leading-[24px] font-bold text-gray-950">메모</h2>
@@ -326,64 +362,52 @@ export function MemoFloatingWidget() {
           </header>
 
           <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="flex w-full flex-col gap-[12px]">
-              {errorMessage ? (
+            <div className="flex w-full flex-col gap-2.5">
+              {errorMessage || activeDraft?.isMissing ? (
                 <div
                   role="alert"
-                  className="bg-tag-red-100 text-error rounded-[8px] px-[14px] py-[10px] text-[13px] leading-[19px] font-medium"
+                  className="bg-tag-red-100 text-feedback-error rounded-[8px] px-[14px] py-[10px] text-[13px] leading-[19px] font-medium"
                 >
-                  {errorMessage}
+                  {activeDraft?.isMissing
+                    ? '원본 메모를 찾을 수 없습니다. 필요한 내용을 복사한 뒤 삭제 버튼으로 초안을 닫아 주세요.'
+                    : errorMessage}
                 </div>
               ) : null}
 
-              {isCreating ? (
-                <WidgetMemoEditorCard
-                  draft={activeDraft}
-                  editorRef={activeEditorRef}
-                  onChangeDraft={handleChangeDraft}
-                  onTogglePin={handleToggleDraftPin}
-                  onDelete={handleDeleteDraft}
-                />
-              ) : null}
+              {showDraftFirst && editor}
 
               {isLoading ? (
-                <div className="flex h-[160px] items-center justify-center rounded-[10px] border border-gray-300 bg-gray-50">
-                  <p className="text-[14px] leading-[20px] font-medium text-gray-500">
+                <div className="rounded-panel flex h-[160px] items-center justify-center border border-gray-300 bg-gray-50">
+                  <p className="text-[14px] leading-[20px] font-medium text-gray-700">
                     메모를 불러오는 중...
                   </p>
                 </div>
               ) : widgetMemos.length > 0 ? (
                 widgetMemos.map((memo) => {
-                  if (activeDraft?.original?.id === memo.id) {
-                    return (
-                      <WidgetMemoEditorCard
-                        key={memo.id}
-                        draft={activeDraft}
-                        editorRef={activeEditorRef}
-                        onChangeDraft={handleChangeDraft}
-                        onTogglePin={handleToggleDraftPin}
-                        onDelete={handleDeleteDraft}
-                      />
-                    );
-                  }
+                  if (activeDraft?.original?.id === memo.id) return editor;
 
                   return (
                     <WidgetMemoCard
                       key={memo.id}
                       memo={memo}
                       expanded={expandedMemoId === memo.id}
-                      onToggleExpand={() =>
-                        setExpandedMemoId((prev) => (prev === memo.id ? null : memo.id))
-                      }
+                      onToggleExpand={() => {
+                        commitActiveDraft();
+                        setExpandedMemoId((prev) => (prev === memo.id ? null : memo.id));
+                      }}
                       onEdit={handleOpenDraft}
-                      onTogglePin={(id) => void togglePinMemo(id)}
-                      onDelete={(id) => void deleteMemo(id)}
+                      onTogglePin={async (id) => {
+                        if (await finishBeforeAction()) await togglePinMemo(id);
+                      }}
+                      onDelete={async (id) => {
+                        if (await finishBeforeAction()) await deleteMemo(id);
+                      }}
                     />
                   );
                 })
-              ) : !isCreating ? (
-                <div className="flex h-[160px] items-center justify-center rounded-[10px] border border-gray-300 bg-gray-50">
-                  <p className="text-[14px] leading-[20px] font-medium text-gray-500">
+              ) : !showDraftFirst && !errorMessage ? (
+                <div className="rounded-panel flex h-[160px] items-center justify-center border border-gray-300 bg-gray-50">
+                  <p className="text-[14px] leading-[20px] font-medium text-gray-700">
                     작성된 메모가 없습니다.
                   </p>
                 </div>
