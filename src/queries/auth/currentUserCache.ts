@@ -14,11 +14,13 @@ function isAccessDenied(error: unknown) {
 export function trackUserAccess(client: QueryClient, userKey: QueryKey) {
   const userHash = hashKey(userKey);
   return client.getQueryCache().subscribe((event) => {
-    if (event.type !== 'updated' || event.query.queryHash !== userHash) return;
+    if (event.query.queryHash !== userHash) return;
 
-    if (event.action.type === 'success') {
+    // 재로그인 시 clear 후 서버 데이터가 복원되면 success 없이 새 쿼리가 추가된다.
+    const action = event.type === 'updated' ? event.action : undefined;
+    if (event.type === 'removed' || action?.type === 'success') {
       deniedClients.delete(client);
-    } else if (event.action.type === 'error' && isAccessDenied(event.action.error)) {
+    } else if (action?.type === 'error' && isAccessDenied(action.error)) {
       deniedClients.add(client);
     }
   });

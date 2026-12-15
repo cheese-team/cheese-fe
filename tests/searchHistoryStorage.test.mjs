@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { QueryClient } from '@tanstack/react-query';
+import { dehydrate, hydrate, QueryClient } from '@tanstack/react-query';
 
 import { getCachedUserId, trackUserAccess } from '../src/queries/auth/currentUserCache.ts';
 import {
@@ -55,7 +55,7 @@ test('사용자를 확인할 수 없으면 저장소를 읽거나 쓰지 않는�
   assert.equal(setItem.mock.callCount(), 0);
 });
 
-test('사용자 재조회 실패 시 기존 기록을 유지하되 인증 거부 뒤에는 재인증을 기다린다', async (t) => {
+function setupUserCache(t) {
   const client = new QueryClient();
   const queryKey = ['auth', 'me'];
   t.after(trackUserAccess(client, queryKey));
@@ -65,7 +65,15 @@ test('사용자 재조회 실패 시 기존 기록을 유지하되 인증 거부
       client.fetchQuery({ queryKey, retry: false, queryFn: () => Promise.reject(error) }),
       error,
     );
-  const httpError = (status) => Object.assign(new Error('재조회 실패'), { status });
+  return { client, queryKey, key, fail };
+}
+
+function httpError(status) {
+  return Object.assign(new Error('재조회 실패'), { status });
+}
+
+test('사용자 재조회 실패 시 기존 기록을 유지하되 인증 거부 뒤에는 재인증을 기다린다', async (t) => {
+  const { client, queryKey, key, fail } = setupUserCache(t);
 
   await fail(httpError(500));
   assert.equal(key(), null);
@@ -89,6 +97,29 @@ test('사용자 재조회 실패 시 기존 기록을 유지하되 인증 거부
   assert.equal(key(), getSearchHistoryKey('memo', 'B'));
   client.clear();
   assert.equal(key(), null);
+});
+
+test('인증 거부 후 재로그인하면 서버에서 복원한 계정의 검색 기록만 사용한다', async (t) => {
+  const { client, queryKey, key, fail } = setupUserCache(t);
+  client.setQueryData(queryKey, { account: { userId: 'A' } });
+  await fail(httpError(401));
+  await fail(httpError(500));
+
+  const otherKey = ['auth', 'demo-status'];
+  client.setQueryData(otherKey, { isDemo: false });
+  client.removeQueries({ queryKey: otherKey });
+  assert.equal(key(), null);
+
+  client.clear();
+  assert.equal(key(), null);
+
+  const server = new QueryClient();
+  server.setQueryData(queryKey, { account: { userId: 'B' } });
+  hydrate(client, dehydrate(server));
+  const keyB = getSearchHistoryKey('memo', 'B');
+  assert.equal(key(), keyB);
+  await fail(httpError(500));
+  assert.equal(key(), keyB);
 });
 
 test('저장소 접근이 제한돼도 검색 흐름에 예외를 전파하지 않는다', (t) => {
