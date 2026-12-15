@@ -2,6 +2,38 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { saveCalendarEventOnce } from '../src/app/(app)/calendar/_lib/saveCalendarEventOnce.ts';
+import {
+  getCalendarDialogShortcut,
+  keepTabInsideDialog,
+} from '../src/app/(app)/calendar/_ui/popover/calendar-dialog.utils.ts';
+
+test('저장 중에는 Tab 및 Shift+Tab으로 비활성화된 폼이나 배경으로 이동하지 않는다', () => {
+  for (const shiftKey of [true, false]) {
+    const event = new Event('keydown', { cancelable: true });
+    Object.assign(event, { key: 'Tab', shiftKey });
+    keepTabInsideDialog(event, true);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(event.cancelBubble, true);
+  }
+});
+
+test('한 줄 입력의 Enter로 저장하고 메모·버튼의 일반 Enter는 그대로 둔다', () => {
+  const enter = { key: 'Enter' };
+  assert.equal(getCalendarDialogShortcut(enter, true), 'save');
+  assert.equal(getCalendarDialogShortcut(enter, false), null);
+  assert.equal(getCalendarDialogShortcut({ ...enter, shiftKey: true }, false), null);
+  assert.equal(getCalendarDialogShortcut({ ...enter, metaKey: true }, false), 'save');
+  assert.equal(getCalendarDialogShortcut({ ...enter, ctrlKey: true }, false), 'save');
+  assert.equal(getCalendarDialogShortcut({ key: 'Escape' }, false), 'close');
+});
+
+test('한글 조합 확정·취소와 키 반복을 일정 저장 또는 취소로 처리하지 않는다', () => {
+  for (const key of ['Enter', 'Escape']) {
+    assert.equal(getCalendarDialogShortcut({ key, isComposing: true }, true), null);
+    assert.equal(getCalendarDialogShortcut({ key, keyCode: 229 }, true), null);
+    assert.equal(getCalendarDialogShortcut({ key, repeat: true }, true), null);
+  }
+});
 
 test('저장과 목록 재조회가 끝날 때까지 같은 팝오버의 연속 클릭을 무시한다', async () => {
   const saving = { current: false };

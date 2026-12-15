@@ -15,15 +15,16 @@ import interactionPlugin, { type DateClickArg } from '@fullcalendar/interaction'
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 
+import { Button } from '@/components/common/Button';
 import { getCalendarEventTitle } from '@/lib/textPreview';
 
 import {
   addDaysToCalendarDate,
   addHoursToCalendarDateTime,
-  combineDateAndTime,
   formatCalendarTitle,
   formatEnglishHourLabel,
   formatKoreanWeekday,
+  getDefaultTimedRange,
   isSameCalendarDate,
   normalizeCalendarValue,
 } from '../../_lib/date';
@@ -241,18 +242,11 @@ export function CalendarCore({
     [interactionLocked, onClickEvent],
   );
 
-  /**
-   * 월간/종일 영역 날짜 클릭은 종일 draft 생성으로 연결한다.
-   */
-  const handleDateClick = useCallback(
-    (arg: DateClickArg) => {
+  const openDatePopover = useCallback(
+    (date: Date, rect: DOMRect) => {
       if (interactionLocked) return;
-
-      const rect = resolveDateClickRect(arg);
-      const dateKey = normalizeCalendarValue(arg.date, { allDay: true });
-
+      const dateKey = normalizeCalendarValue(date, { allDay: true });
       if (!dateKey) return;
-      if (view !== 'month' && !arg.allDay) return;
 
       if (view !== 'month') {
         onClickDateCell?.({
@@ -267,22 +261,27 @@ export function CalendarCore({
         return;
       }
 
-      const start = combineDateAndTime(dateKey, '22:00');
-      const end = combineDateAndTime(dateKey, '23:30');
-
-      if (!start || !end) return;
+      const range = getDefaultTimedRange(dateKey);
+      if (!range) return;
 
       onClickDateCell?.({
         rect,
         draft: {
           title: '',
-          start,
-          end,
+          ...range,
           allDay: false,
         },
       });
     },
     [interactionLocked, onClickDateCell, view],
+  );
+
+  const handleDateClick = useCallback(
+    (arg: DateClickArg) => {
+      if (view !== 'month' && !arg.allDay) return;
+      openDatePopover(arg.date, resolveDateClickRect(arg));
+    },
+    [openDatePopover, view],
   );
 
   /**
@@ -554,6 +553,27 @@ export function CalendarCore({
       data-month-week-count={monthLayout.weekCount}
       style={calendarStyle}
     >
+      {onClickDateCell && (
+        <div className="absolute top-2 left-2 z-10">
+          <div className="sr-only focus-within:not-sr-only">
+            <Button
+              size={36}
+              variant="outlinePrimary"
+              paddingX={12}
+              aria-haspopup="dialog"
+              aria-disabled={interactionLocked}
+              onClick={(event) =>
+                openDatePopover(
+                  getApi()?.getDate() ?? today,
+                  event.currentTarget.getBoundingClientRect(),
+                )
+              }
+            >
+              일정 추가
+            </Button>
+          </div>
+        </div>
+      )}
       <FullCalendar
         ref={calendarRef}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
