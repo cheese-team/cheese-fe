@@ -21,8 +21,7 @@ import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import MemoPinIcon from '@/assets/icons/memo/pin.svg';
 import MemoSearchIcon from '@/assets/icons/memo/search.svg';
 
-type MemoFilter = 'all' | 'pinned' | 'deleted';
-type MemoSortOrder = 'latest' | 'oldest';
+import type { MemoFilter, MemoSortOrder } from '../_lib/memoList';
 
 type MemoToolbarProps = {
   filter: MemoFilter;

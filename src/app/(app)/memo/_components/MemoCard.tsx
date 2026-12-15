@@ -13,12 +13,14 @@ import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import MemoReturnIcon from '@/assets/icons/memo/return.svg';
 
 import { getMemoTagColor } from '../_constants/memoColors';
-import { formatMemoDate, stripHtml } from '../_lib/memoText';
+import { formatMemoDate } from '../_lib/memoText';
 import type { Memo } from '../_types/memo';
 import { cn } from '@/lib/cn';
 
 type MemoCardProps = {
   memo: Memo;
+  preview: Pick<Memo, 'title' | 'content'>;
+  isSelected: boolean;
   onToggleSelect: (id: string) => void;
   onTogglePin: (id: string) => void;
   onDelete: (id: string) => void;
@@ -118,6 +120,8 @@ function MemoActionButton({
 
 export function MemoCard({
   memo,
+  preview,
+  isSelected,
   onToggleSelect,
   onTogglePin,
   onDelete,
@@ -126,9 +130,7 @@ export function MemoCard({
   onEdit,
 }: MemoCardProps) {
   const hasImage = Boolean(memo.imageSrc);
-  const isSelected = Boolean(memo.selected);
   const isPinned = Boolean(memo.pinned);
-  const previewContent = stripHtml(memo.content);
 
   return (
     <article
@@ -140,7 +142,7 @@ export function MemoCard({
         }
       }}
       onKeyDown={(event) => {
-        if (memo.deleted) return;
+        if (memo.deleted || event.target !== event.currentTarget) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
 
         event.preventDefault();
@@ -160,10 +162,10 @@ export function MemoCard({
         </div>
       ) : (
         <div className="h-[176px] px-[16px] pt-[16px]">
-          <MemoTitle title={memo.title} color={memo.color} variant="text" />
+          <MemoTitle title={preview.title} color={memo.color} variant="text" />
 
           <p className="mt-2 [display:-webkit-box] overflow-hidden text-[12px] leading-[17px] font-medium tracking-[-0.02em] text-gray-600 [-webkit-box-orient:vertical] [-webkit-line-clamp:9]">
-            {previewContent || '최대 9줄'}
+            {preview.content || '최대 9줄'}
           </p>
         </div>
       )}
@@ -171,7 +173,7 @@ export function MemoCard({
       <div className={cn('px-[16px]', hasImage ? 'pt-[16px]' : 'pt-0')}>
         {hasImage ? (
           <div className="mb-[12px]">
-            <MemoTitle title={memo.title} color={memo.color} variant="image" />
+            <MemoTitle title={preview.title} color={memo.color} variant="image" />
           </div>
         ) : null}
 

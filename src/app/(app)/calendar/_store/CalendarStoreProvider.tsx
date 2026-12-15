@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { ApiError } from '@/api/client';
 import { useCurrentUser } from '@/queries/auth/useCurrentUser';
@@ -11,6 +12,7 @@ import {
 } from '@/queries/calendar/useCalendarMutations';
 import { useCalendarEvents } from '@/queries/calendar/useCalendarEvents';
 
+import { deleteCalendarEventOnce } from '../_lib/deleteCalendarEventOnce';
 import {
   applyDraftToEvent,
   createCalendarEventFromDraft,
@@ -56,6 +58,8 @@ function getMutationErrorMessage(error: unknown, fallback: string) {
 }
 
 export function CalendarStoreProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const needsCalendarEvents = pathname === '/calendar' || pathname === '/dashboard';
   const {
     data: currentUser,
     error: currentUserError,
@@ -69,7 +73,7 @@ export function CalendarStoreProvider({ children }: { children: ReactNode }) {
     data: calendarEvents,
     error: calendarEventsError,
     isPending: isCalendarEventsPending,
-  } = useCalendarEvents({ enabled: canLoadCalendarEvents });
+  } = useCalendarEvents({ enabled: needsCalendarEvents && canLoadCalendarEvents });
   const {
     mutateAsync: createCalendarEventAsync,
     reset: resetCreateCalendarEvent,
@@ -85,6 +89,7 @@ export function CalendarStoreProvider({ children }: { children: ReactNode }) {
     reset: resetDeleteCalendarEvent,
     error: deleteCalendarEventError,
   } = useDeleteCalendarEventMutation();
+  const pendingDeleteIds = useRef(new Set<string>());
 
   const events = canLoadCalendarEvents
     ? (calendarEvents ?? EMPTY_CALENDAR_EVENTS)
@@ -218,11 +223,11 @@ export function CalendarStoreProvider({ children }: { children: ReactNode }) {
         return 'error';
       }
 
-      resetMutationErrors();
-
       try {
-        await deleteCalendarEventAsync({ eventId });
-        return 'success';
+        return await deleteCalendarEventOnce(pendingDeleteIds.current, eventId, () => {
+          resetMutationErrors();
+          return deleteCalendarEventAsync({ eventId });
+        });
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
           resetDeleteCalendarEvent();

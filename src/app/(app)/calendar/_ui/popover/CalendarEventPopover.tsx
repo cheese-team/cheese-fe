@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
@@ -19,6 +20,8 @@ import {
   toDateInputValue,
   toTimeInputValue,
 } from '../../_lib/date';
+import { saveCalendarEventOnce } from '../../_lib/saveCalendarEventOnce';
+import { CALENDAR_EVENT_POPOVER } from '../../_model/constants';
 
 import CheckboxIcon from '@/assets/icons/calendar/checkbox.svg';
 import DateIcon from '@/assets/icons/calendar/calendar.svg';
@@ -46,7 +49,7 @@ type CalendarEventPopoverProps = {
   hideTimeFields?: boolean;
   onChangeDraft: (nextDraft: CalendarEventDraft) => void;
   onClose: () => void;
-  onCommit: () => void;
+  onCommit: () => Promise<void>;
 };
 
 const REMINDER_OPTIONS: Option[] = [
@@ -55,6 +58,8 @@ const REMINDER_OPTIONS: Option[] = [
   { label: '30분 전', value: '30' },
   { label: '1시간 전', value: '60' },
 ];
+
+const SAVING_MESSAGE = '일정 저장 중...';
 
 function isReminderMinutes(value: number): value is ReminderMinutes {
   return [5, 10, 30, 60].includes(value);
@@ -69,6 +74,7 @@ const CATEGORY_OPTIONS: Option[] = [
 
 const DATE_TIME_TEXT_CLASS_NAME = 'text-[14px] leading-[17px] font-normal tracking-normal';
 const COMPACT_INPUT_TEXT_CLASS_NAME = 'text-[14px] leading-[17px] font-normal tracking-[-0.02em]';
+const COMPACT_SELECT_ARROW_CLASS_NAME = 'mr-0 size-3 shrink-0 p-px text-gray-400';
 const COMPACT_SELECT_TRIGGER_CLASS_NAME = cn(
   DATE_TIME_TEXT_CLASS_NAME,
   'h-[29px] rounded-[5px] border-0 bg-white px-2 ring-1 ring-gray-300 ring-inset',
@@ -134,7 +140,8 @@ export function CalendarEventPopover({
   onClose,
   onCommit,
 }: CalendarEventPopoverProps) {
-  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const savingRef = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const isAllDay = draft.allDay ?? !hasTimePart(draft.start);
   const showDateOnlyTimedField = hideTimeFields && !isAllDay;
@@ -148,7 +155,7 @@ export function CalendarEventPopover({
     if (!open) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !savingRef.current) {
         onClose();
       }
     };
@@ -159,10 +166,6 @@ export function CalendarEventPopover({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, onClose]);
-
-  const handleClosePopover = () => {
-    onClose();
-  };
 
   const handleSelectColor = (colorId: EventColorId) => {
     onChangeDraft({
@@ -267,40 +270,63 @@ export function CalendarEventPopover({
     });
   };
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  // 셀 기준 좌표는 유지하고, 창 크기가 바뀌면 화면 경계 안으로만 이동한다.
+  const { width, height, viewportPadding: padding } = CALENDAR_EVENT_POPOVER;
+  const left = `clamp(${padding}px, ${x}px, 100% - ${width + padding}px)`;
+  const top = `clamp(${padding}px, ${y}px, 100dvh - ${height + padding}px)`;
+
+  return createPortal(
     <>
+      <span className="sr-only" role="status">
+        {isSaving && SAVING_MESSAGE}
+      </span>
+
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-40 bg-transparent"
+        className="fixed inset-0 z-40 bg-transparent max-md:z-50"
         onMouseDown={(event) => {
           event.preventDefault();
           event.stopPropagation();
         }}
-        onClick={(event) => {
+        onClick={async (event) => {
           event.preventDefault();
           event.stopPropagation();
-          onCommit();
+          try {
+            await saveCalendarEventOnce(savingRef, onCommit, setIsSaving);
+          } catch {
+            window.alert('일정 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+          }
         }}
       />
 
       <div
-        ref={popoverRef}
         role="dialog"
         aria-modal="true"
         aria-label="일정"
-        className="fixed z-50 flex w-[301px] flex-col items-start gap-[20px] overflow-visible rounded-[10px] bg-white px-4 py-5 shadow-[0_4px_20px_rgba(85,85,85,0.2)] ring-1 ring-gray-400 ring-inset"
-        style={{ left: x, top: y }}
+        aria-busy={isSaving}
+        inert={isSaving}
+        className="fixed z-50 flex scroll-pt-[33px] flex-col items-start gap-[20px] overflow-y-auto overscroll-contain rounded-[10px] border border-gray-400 bg-white px-[15px] pb-[19px] shadow-[0_4px_20px_rgba(85,85,85,0.2)] [scrollbar-width:thin] [&>*]:shrink-0"
+        style={{
+          left,
+          top,
+          width,
+          maxWidth: `calc(100% - ${padding * 2}px)`,
+          maxHeight: `calc(100dvh - ${top} - ${padding}px)`,
+        }}
       >
-        <div className="flex h-[14px] w-full items-center justify-between">
+        <div className="sticky top-0 z-10 flex h-[33px] w-full items-center justify-between bg-white pt-[19px]">
           <span className="text-[12px] leading-[14px] font-medium tracking-normal text-gray-950">
-            일정
+            {isSaving ? SAVING_MESSAGE : '일정'}
           </span>
 
           <button
             type="button"
-            onClick={handleClosePopover}
+            onClick={() => {
+              if (!savingRef.current) onClose();
+            }}
+            disabled={isSaving}
             className="flex h-3 w-3 items-center justify-center"
             aria-label="닫기"
           >
@@ -525,7 +551,7 @@ export function CalendarEventPopover({
               }}
               triggerClassName={COMPACT_SELECT_TRIGGER_CLASS_NAME}
               contentClassName="shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
-              arrowIconClassName="text-gray-400"
+              arrowIconClassName={COMPACT_SELECT_ARROW_CLASS_NAME}
             />
 
             <Select
@@ -540,11 +566,12 @@ export function CalendarEventPopover({
               }
               triggerClassName={COMPACT_SELECT_TRIGGER_CLASS_NAME}
               contentClassName="shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
-              arrowIconClassName="text-gray-400"
+              arrowIconClassName={COMPACT_SELECT_ARROW_CLASS_NAME}
             />
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

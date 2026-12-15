@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { useCurrentUser } from '@/queries/auth/useCurrentUser';
@@ -16,6 +16,7 @@ import { useProblemSolvingSession } from '../_contexts/ProblemSolvingSessionCont
 import type { ProblemAttempt, ProblemSolveStatus } from '../_types/problemSolving';
 import { mapProblemAttempt } from '../_utils/mapProblemAttempt';
 import { resolveProblemAttempt } from '../_utils/resolveProblemAttempt';
+import { resolveProblemQuestionState } from '../_utils/resolveProblemQuestionState';
 
 type UseProblemQuestionControllerOptions = {
   problemSetId: string;
@@ -48,11 +49,10 @@ export function useProblemQuestionController({
 
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isExitModalOpen, setIsExitModalOpen] = useState(false);
-  const [isNavigating, setIsNavigating] = useState(false);
+  const [isNavigating, startNavigation] = useTransition();
   const navigationPending = useRef(false);
 
   const currentUserQuery = useCurrentUser();
-  const userId = currentUserQuery.data?.account.userId;
   const detailQuery = useProblemSetDetail({
     problemSetId,
     enabled: currentUserQuery.isSuccess,
@@ -73,33 +73,28 @@ export function useProblemQuestionController({
     selfGradeMutation.isPending ||
     retryQuestionMutation.isPending;
 
+  const state = resolveProblemQuestionState(currentUserQuery, detailQuery, questionQuery);
+  const readyQuestion = state.status === 'ready' ? state.question : undefined;
   const apiAttempt = useMemo(
-    () => (questionQuery.data ? mapProblemAttempt(questionQuery.data) : undefined),
-    [questionQuery.data],
+    () => (readyQuestion ? mapProblemAttempt(readyQuestion) : undefined),
+    [readyQuestion],
   );
-  const question = questionQuery.data;
 
   useEffect(() => {
-    if (isHydrated && question && apiAttempt && !isExitModalOpen && !isNavigating) {
-      startQuestion(question.id, { review: isReviewMode, initialAttempt: apiAttempt });
-    }
+    if (!readyQuestion || !isHydrated || isExitModalOpen || isBusy) return;
+
+    startQuestion(readyQuestion.id, { review: isReviewMode, initialAttempt: apiAttempt });
     return pauseSession;
   }, [
-    apiAttempt,
+    readyQuestion,
     isHydrated,
-    isReviewMode,
-    question,
-    startQuestion,
-    pauseSession,
     isExitModalOpen,
-    isNavigating,
+    isBusy,
+    startQuestion,
+    isReviewMode,
+    apiAttempt,
+    pauseSession,
   ]);
-
-  const error = currentUserQuery.error ?? detailQuery.error ?? questionQuery.error;
-  const isLoading =
-    !error &&
-    (currentUserQuery.isPending ||
-      (Boolean(userId) && (detailQuery.isPending || questionQuery.isPending)));
 
   const handleReload = () => {
     if (currentUserQuery.error) {
@@ -110,24 +105,15 @@ export function useProblemQuestionController({
     void Promise.all([detailQuery.refetch(), questionQuery.refetch()]);
   };
 
-  if (isLoading) {
-    return { status: 'loading' } as const;
+  if (state.status === 'error') {
+    return { ...state, handleReload };
   }
 
-  const detail = detailQuery.data;
-  if (!userId || !detail || !question || !apiAttempt || error) {
-    return {
-      status: 'error',
-      errorMessage: error instanceof Error ? error.message : '문제를 찾을 수 없습니다.',
-      handleReload,
-    } as const;
+  if (state.status !== 'ready') {
+    return state;
   }
 
-  const questionIndex = detail.questions.findIndex((item) => item.id === question.id);
-  if (questionIndex < 0) {
-    return { status: 'not-in-set' } as const;
-  }
-
+  const { userId, detail, question, questionIndex } = state;
   const previousQuestion = detail.questions[questionIndex - 1];
   const sequentialNextQuestion = detail.questions[questionIndex + 1];
   const nextQuestion =
@@ -168,7 +154,6 @@ export function useProblemQuestionController({
 
   const handleOpenExitModal = () => {
     if (isBusy) return;
-    pauseSession();
     setIsTocOpen(false);
     setIsExitModalOpen(true);
   };
@@ -176,10 +161,6 @@ export function useProblemQuestionController({
   const handleCloseExitModal = () => {
     if (isBusy) return;
     setIsExitModalOpen(false);
-
-    if (isReviewMode || !attempts[question.id]?.submitted) {
-      startQuestion(question.id, { review: isReviewMode, initialAttempt: apiAttempt });
-    }
   };
 
   const handleHeaderBack = () => {
@@ -196,8 +177,6 @@ export function useProblemQuestionController({
   const handleSaveAndNavigate = async (href: string) => {
     if (isBusy || navigationPending.current) return;
     navigationPending.current = true;
-    setIsNavigating(true);
-    pauseSession();
 
     try {
       if (!attempt.submitted && !isReviewMode) {
@@ -214,9 +193,8 @@ export function useProblemQuestionController({
         });
       }
 
-      pauseSession();
       setIsTocOpen(false);
-      router.push(href);
+      startNavigation(() => router.push(href));
     } catch (saveError) {
       window.alert(
         saveError instanceof Error
@@ -225,7 +203,6 @@ export function useProblemQuestionController({
       );
     } finally {
       navigationPending.current = false;
-      setIsNavigating(false);
     }
   };
 
@@ -244,7 +221,6 @@ export function useProblemQuestionController({
   };
 
   const handleSubmitAnswer = async (submission: AnswerSubmission) => {
-    const elapsedSeconds = attempts[question.id]?.elapsedSeconds ?? apiAttempt.elapsedSeconds;
     const submittedQuestion = await submitAnswerMutation.mutateAsync({
       userId,
       problemSetId,
@@ -253,7 +229,7 @@ export function useProblemQuestionController({
         answer: question.type === 'shortAnswer' ? submission.answer : undefined,
         selectedChoiceId:
           question.type === 'multipleChoice' ? submission.selectedChoiceId : undefined,
-        elapsedSeconds,
+        elapsedSeconds: attempt.elapsedSeconds,
       },
     });
 
@@ -303,7 +279,6 @@ export function useProblemQuestionController({
       questionId: question.id,
     });
     resetQuestion(question.id);
-    startQuestion(question.id);
     if (isReviewMode) {
       router.replace(`/problem/${problemSetId}/questions/${question.id}`);
     }

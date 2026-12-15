@@ -15,63 +15,10 @@ import MemoPinIcon from '@/assets/icons/memo/pin.svg';
 import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import { cn } from '@/lib/cn';
 
-import { stripHtml } from '../_lib/memoText';
-import { useMemoStore, type MemoSavePayload } from '../_store/MemoStoreProvider';
-import type { Memo, MemoColor } from '../_types/memo';
-
-type ActiveMemoDraft = {
-  mode: 'create' | 'edit';
-  id?: string;
-  createdAt?: string;
-  title: string;
-  content: string;
-  color?: MemoColor;
-  pinned: boolean;
-  imageSrc?: string;
-  selected?: boolean;
-  deleted?: boolean;
-};
-
-function escapeHtml(text: string) {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function toMemoHtml(text: string) {
-  const normalizedText = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-
-  if (!normalizedText.trim()) return '';
-
-  return normalizedText
-    .split('\n')
-    .map((line) => {
-      if (!line.trim()) {
-        return '<p><br /></p>';
-      }
-
-      return `<p>${escapeHtml(line)}</p>`;
-    })
-    .join('');
-}
-
-function createDraftFromMemo(memo: Memo): ActiveMemoDraft {
-  return {
-    mode: 'edit',
-    id: memo.id,
-    createdAt: memo.createdAt,
-    title: memo.title,
-    content: stripHtml(memo.content),
-    color: memo.color,
-    pinned: Boolean(memo.pinned),
-    imageSrc: memo.imageSrc,
-    selected: memo.selected,
-    deleted: memo.deleted,
-  };
-}
+import { getMemoPreview, stripHtml } from '@/lib/textPreview';
+import { getMemoWidgetSavePayload, type MemoWidgetDraft } from '../_lib/memoWidgetDraft';
+import { useMemoStore } from '../_store/MemoStoreProvider';
+import type { Memo } from '../_types/memo';
 
 function MemoWidgetHeaderArrow() {
   return (
@@ -143,9 +90,9 @@ function WidgetMemoEditorCard({
   onTogglePin,
   onDelete,
 }: {
-  draft: ActiveMemoDraft;
+  draft: MemoWidgetDraft;
   editorRef: RefObject<HTMLDivElement | null>;
-  onChangeDraft: (nextDraft: ActiveMemoDraft) => void;
+  onChangeDraft: (nextDraft: MemoWidgetDraft) => void;
   onTogglePin: () => void;
   onDelete: () => void;
 }) {
@@ -215,13 +162,13 @@ function WidgetMemoCard({
   onTogglePin: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
-  const previewContent = stripHtml(memo.content);
+  const preview = getMemoPreview(memo);
 
   return (
     <article className="box-border w-full rounded-[10px] border border-gray-300 bg-white px-[16px] py-[14px] transition-colors hover:bg-gray-100">
       <button type="button" onClick={onToggleExpand} className="block w-full text-left">
         <h3 className="truncate text-[14px] leading-[20px] font-bold text-gray-950">
-          {memo.title}
+          {preview.title}
         </h3>
 
         <p
@@ -232,7 +179,7 @@ function WidgetMemoCard({
               : '[display:-webkit-box] overflow-hidden [-webkit-box-orient:vertical] [-webkit-line-clamp:2]',
           )}
         >
-          {previewContent || '내용'}
+          {preview.content || '내용'}
         </p>
       </button>
 
@@ -263,56 +210,46 @@ export function MemoFloatingWidget() {
     useMemoStore();
 
   const [open, setOpen] = useState(false);
-  const [activeDraft, setActiveDraft] = useState<ActiveMemoDraft | null>(null);
+  const [activeDraft, setActiveDraft] = useState<MemoWidgetDraft | null>(null);
   const [expandedMemoId, setExpandedMemoId] = useState<string | null>(null);
 
-  const activeDraftRef = useRef<ActiveMemoDraft | null>(null);
+  const activeDraftRef = useRef<MemoWidgetDraft | null>(null);
   const activeEditorRef = useRef<HTMLDivElement | null>(null);
 
   const shouldHideWidget = pathname.startsWith('/mypage');
+  const hasDraft = activeDraft !== null;
+  const isCreating = activeDraft && !activeDraft.original;
 
-  useEffect(() => {
-    activeDraftRef.current = activeDraft;
-  }, [activeDraft]);
+  const handleChangeDraft = useCallback((draft: MemoWidgetDraft | null) => {
+    activeDraftRef.current = draft;
+    setActiveDraft(draft);
+  }, []);
 
   const commitActiveDraft = useCallback(() => {
     const currentDraft = activeDraftRef.current;
 
     if (!currentDraft) return;
 
-    activeDraftRef.current = null;
-    setActiveDraft(null);
+    handleChangeDraft(null);
 
-    const title = currentDraft.title.trim();
-    const content = currentDraft.content;
-
-    if (!title && !content.trim()) return;
-
-    const payload: MemoSavePayload = {
-      id: currentDraft.id,
-      createdAt: currentDraft.createdAt,
-      title: title || '제목',
-      content: toMemoHtml(content),
-      color: currentDraft.color,
-      pinned: currentDraft.pinned,
-      imageSrc: currentDraft.imageSrc,
-      selected: currentDraft.selected,
-      deleted: currentDraft.deleted,
-    };
+    const payload = getMemoWidgetSavePayload(currentDraft);
+    if (!payload) return;
 
     void saveMemo(payload).then((status) => {
       if ((status === 'error' || status === 'loading') && activeDraftRef.current === null) {
-        activeDraftRef.current = currentDraft;
-        setActiveDraft(currentDraft);
+        // 고정 요청만 실패해도 제목과 본문은 이미 서버에 반영됐을 수 있다.
+        handleChangeDraft(
+          status === 'error' ? { ...currentDraft, needsResave: true } : currentDraft,
+        );
       }
     });
-  }, [saveMemo]);
+  }, [handleChangeDraft, saveMemo]);
 
   useEffect(() => {
-    if (!activeDraft) return;
+    if (!hasDraft) return;
 
     const handlePointerDown = (event: MouseEvent) => {
-      if (activeEditorRef.current?.contains(event.target as Node)) return;
+      if (event.target instanceof Node && activeEditorRef.current?.contains(event.target)) return;
 
       commitActiveDraft();
     };
@@ -322,40 +259,22 @@ export function MemoFloatingWidget() {
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
     };
-  }, [activeDraft, commitActiveDraft]);
+  }, [hasDraft, commitActiveDraft]);
 
-  const handleChangeDraft = (nextDraft: ActiveMemoDraft) => {
-    activeDraftRef.current = nextDraft;
-    setActiveDraft(nextDraft);
-  };
-
-  const handleOpenCreateDraft = () => {
+  const handleOpenDraft = (memo?: Memo) => {
     if (isLoading) return;
 
     commitActiveDraft();
 
-    const nextDraft: ActiveMemoDraft = {
-      mode: 'create',
-      title: '',
-      content: '',
-      pinned: false,
-      selected: false,
-      deleted: false,
-    };
-
-    activeDraftRef.current = nextDraft;
+    const content = memo ? stripHtml(memo.content) : '';
     setExpandedMemoId(null);
-    setActiveDraft(nextDraft);
-  };
-
-  const handleOpenEditDraft = (memo: Memo) => {
-    commitActiveDraft();
-
-    const nextDraft = createDraftFromMemo(memo);
-
-    activeDraftRef.current = nextDraft;
-    setExpandedMemoId(null);
-    setActiveDraft(nextDraft);
+    handleChangeDraft({
+      original: memo,
+      initialContent: content,
+      title: memo?.title ?? '',
+      content,
+      pinned: Boolean(memo?.pinned),
+    });
   };
 
   const handleToggleDraftPin = () => {
@@ -363,24 +282,17 @@ export function MemoFloatingWidget() {
 
     if (!currentDraft) return;
 
-    const nextDraft = {
-      ...currentDraft,
-      pinned: !currentDraft.pinned,
-    };
-
-    activeDraftRef.current = nextDraft;
-    setActiveDraft(nextDraft);
+    handleChangeDraft({ ...currentDraft, pinned: !currentDraft.pinned });
   };
 
   const handleDeleteDraft = () => {
-    const currentDraft = activeDraftRef.current;
+    const memoId = activeDraftRef.current?.original?.id;
 
-    if (currentDraft?.id) {
-      void deleteMemo(currentDraft.id);
+    if (memoId) {
+      void deleteMemo(memoId);
     }
 
-    activeDraftRef.current = null;
-    setActiveDraft(null);
+    handleChangeDraft(null);
   };
 
   const handleCloseWidget = () => {
@@ -397,7 +309,7 @@ export function MemoFloatingWidget() {
       {open ? (
         <aside
           data-memo-widget="open"
-          className="fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] w-[450px] flex-col rounded-[20px] border border-gray-300 bg-white p-[20px]"
+          className="fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] max-h-[calc(100dvh-30px)] w-[450px] max-w-[calc(100%-30px)] flex-col rounded-[20px] border border-gray-300 bg-white px-[20px] py-[min(4dvh,20px)] max-md:z-50"
         >
           <header className="mb-[18px] flex h-[28px] shrink-0 items-center">
             <Link
@@ -413,7 +325,7 @@ export function MemoFloatingWidget() {
             </Link>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="flex w-full flex-col gap-[12px]">
               {errorMessage ? (
                 <div
@@ -424,7 +336,7 @@ export function MemoFloatingWidget() {
                 </div>
               ) : null}
 
-              {activeDraft?.mode === 'create' ? (
+              {isCreating ? (
                 <WidgetMemoEditorCard
                   draft={activeDraft}
                   editorRef={activeEditorRef}
@@ -442,7 +354,7 @@ export function MemoFloatingWidget() {
                 </div>
               ) : widgetMemos.length > 0 ? (
                 widgetMemos.map((memo) => {
-                  if (activeDraft?.mode === 'edit' && activeDraft.id === memo.id) {
+                  if (activeDraft?.original?.id === memo.id) {
                     return (
                       <WidgetMemoEditorCard
                         key={memo.id}
@@ -463,13 +375,13 @@ export function MemoFloatingWidget() {
                       onToggleExpand={() =>
                         setExpandedMemoId((prev) => (prev === memo.id ? null : memo.id))
                       }
-                      onEdit={handleOpenEditDraft}
+                      onEdit={handleOpenDraft}
                       onTogglePin={(id) => void togglePinMemo(id)}
                       onDelete={(id) => void deleteMemo(id)}
                     />
                   );
                 })
-              ) : activeDraft?.mode !== 'create' ? (
+              ) : !isCreating ? (
                 <div className="flex h-[160px] items-center justify-center rounded-[10px] border border-gray-300 bg-gray-50">
                   <p className="text-[14px] leading-[20px] font-medium text-gray-500">
                     작성된 메모가 없습니다.
@@ -482,7 +394,7 @@ export function MemoFloatingWidget() {
           <footer className="mt-[20px] flex shrink-0 justify-end gap-[12px]">
             <WidgetCircleButton
               label="메모 작성"
-              onClick={handleOpenCreateDraft}
+              onClick={() => handleOpenDraft()}
               disabled={isLoading}
             >
               <MemoWidgetPlusIcon aria-hidden="true" />
@@ -499,7 +411,7 @@ export function MemoFloatingWidget() {
           aria-label="메모 위젯 열기"
           data-memo-widget="closed"
           onClick={() => setOpen(true)}
-          className="hover:border-secondary-700 hover:text-secondary-700 fixed right-[36px] bottom-[36px] z-40 flex h-[70px] w-[70px] items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-colors"
+          className="hover:border-secondary-700 hover:text-secondary-700 fixed right-[36px] bottom-[36px] z-40 flex h-[70px] w-[70px] items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-colors max-sm:z-50"
         >
           <MemoWidgetIcon className="block h-[24px] w-[24px] shrink-0" aria-hidden="true" />
         </button>

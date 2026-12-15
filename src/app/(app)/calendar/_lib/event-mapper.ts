@@ -165,7 +165,6 @@ export function createCalendarEventFromDraft(draft: CalendarEventDraft, eventId:
 
 /**
  * 수정용 draft를 기존 이벤트에 병합한다.
- * 제목을 비우면 기존 제목을 유지한다.
  */
 export function applyDraftToEvent(event: CalendarEvent, draft: CalendarEventDraft) {
   const normalizedDraft = normalizeDraftForSave(draft);
@@ -173,7 +172,7 @@ export function applyDraftToEvent(event: CalendarEvent, draft: CalendarEventDraf
 
   return {
     ...event,
-    title: normalizedDraft.title?.trim() || event.title,
+    title: normalizedDraft.title?.trim() ?? event.title,
     start: normalizedDraft.start ?? event.start,
     end: normalizedDraft.end ?? event.end,
     allDay: normalizedDraft.allDay ?? event.allDay,
