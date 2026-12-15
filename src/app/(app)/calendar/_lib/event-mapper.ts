@@ -1,26 +1,22 @@
 import {
   addDaysToCalendarDate,
-  addHoursToCalendarDateTime,
   formatCalendarDate,
   formatCalendarDateTime,
+  getCalendarHourSlots,
+  getTimedEventRange,
   hasTimePart,
   parseCalendarDate,
 } from './date';
 import { DEFAULT_EVENT_COLOR } from '@/app/(app)/calendar/_model/constants';
 import type { CalendarEvent, CalendarEventDraft } from '@/app/(app)/calendar/_model/types';
 
-/**
- * 시간형 일정의 기준 슬롯을 만들기 위해 시/분/초를 정시로 맞춘다.
- */
-export function startOfCalendarHour(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), 0, 0, 0);
-}
+export { startOfCalendarHour } from './date';
 
 /**
  * 시간 슬롯 비교용 키.
  * 예: 2026-04-09T00:00
  */
-export function getTimedSlotKey(value?: string) {
+export function getTimedSlotKey(value?: string | Date) {
   return formatCalendarDateTime(value, { seconds: false });
 }
 
@@ -29,40 +25,11 @@ export function getTimedSlotKey(value?: string) {
  * 00:00 ~ 02:00 일정이라면 [00:00, 01:00] 슬롯이 반환된다.
  */
 export function getOccupiedTimedSlotKeys(startValue?: string, endValue?: string) {
-  const startDate = parseCalendarDate(startValue);
-  if (!startDate) return [];
-
-  const parsedEndDate = parseCalendarDate(endValue);
-  const fallbackEndDate = parseCalendarDate(addHoursToCalendarDateTime(startValue ?? '', 1));
-  const endDate =
-    parsedEndDate && parsedEndDate > startDate
-      ? parsedEndDate
-      : fallbackEndDate && fallbackEndDate > startDate
-        ? fallbackEndDate
-        : null;
-
-  if (!endDate) return [];
-
-  const slotKeys: string[] = [];
-
-  for (
-    let cursor = startOfCalendarHour(startDate);
-    cursor < endDate;
-    cursor.setHours(cursor.getHours() + 1, 0, 0, 0)
-  ) {
-    const slotStart = new Date(cursor.getTime());
-    const slotEnd = new Date(cursor.getTime());
-    slotEnd.setHours(slotEnd.getHours() + 1, 0, 0, 0);
-
-    if (slotEnd <= startDate) continue;
-
-    const slotKey = getTimedSlotKey(formatCalendarDateTime(slotStart));
-    if (!slotKey) continue;
-
-    slotKeys.push(slotKey);
-  }
-
-  return slotKeys;
+  const range = getTimedEventRange(startValue, endValue);
+  if (!range) return [];
+  return Array.from(getCalendarHourSlots(range.start, range.end), (slot) =>
+    getTimedSlotKey(slot.start),
+  );
 }
 
 /**
@@ -93,7 +60,7 @@ export function hasTimedSlotConflict(
  * 저장 직전에 일정 draft를 정규화한다.
  * - 종일 일정은 YYYY-MM-DD
  * - 시간 일정은 YYYY-MM-DDTHH:mm:ss
- * - end가 비어 있거나 start보다 빠르면 기본 길이를 보정한다.
+ * - 종료 시각이 시작 시각보다 이른 경우 다음 날로 이월한다.
  */
 export function normalizeDraftForSave(draft: CalendarEventDraft) {
   const isAllDay = draft.allDay ?? !hasTimePart(draft.start);
@@ -120,22 +87,13 @@ export function normalizeDraftForSave(draft: CalendarEventDraft) {
     } satisfies CalendarEventDraft;
   }
 
-  const normalizedStart = formatCalendarDateTime(draft.start);
-  if (!normalizedStart) return null;
-
-  const normalizedEndCandidate =
-    formatCalendarDateTime(draft.end) || addHoursToCalendarDateTime(normalizedStart, 1);
-  const startDate = parseCalendarDate(normalizedStart);
-  const endDate = parseCalendarDate(normalizedEndCandidate);
-  const normalizedEnd =
-    startDate && endDate && endDate > startDate
-      ? normalizedEndCandidate
-      : addHoursToCalendarDateTime(normalizedStart, 1);
+  const range = getTimedEventRange(draft.start, draft.end);
+  if (!range) return null;
 
   return {
     ...draft,
-    start: normalizedStart,
-    end: normalizedEnd,
+    start: formatCalendarDateTime(range.start),
+    end: formatCalendarDateTime(range.end),
     allDay: false,
   } satisfies CalendarEventDraft;
 }

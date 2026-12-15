@@ -13,15 +13,16 @@ import { cn } from '@/lib/cn';
 import { getTagColor } from '@/lib/tagPalette';
 import {
   addDaysToCalendarDate,
-  addHoursToCalendarDateTime,
-  combineDateAndTime,
+  changeTimedEventRange,
+  getDefaultTimedRange,
+  getInitialDayOffset,
   hasTimePart,
   parseCalendarDate,
   toDateInputValue,
-  toTimeInputValue,
 } from '../../_lib/date';
 import { saveCalendarEventOnce } from '../../_lib/saveCalendarEventOnce';
 import { CALENDAR_EVENT_POPOVER } from '../../_model/constants';
+import type { TimedEventChange } from '../../_lib/date';
 
 import CheckboxIcon from '@/assets/icons/calendar/checkbox.svg';
 import DateIcon from '@/assets/icons/calendar/calendar.svg';
@@ -144,11 +145,10 @@ export function CalendarEventPopover({
   const [isSaving, setIsSaving] = useState(false);
 
   const isAllDay = draft.allDay ?? !hasTimePart(draft.start);
+  const [initialDayOffset, setInitialDayOffset] = useState(() =>
+    isAllDay ? 0 : getInitialDayOffset(draft),
+  );
   const showDateOnlyTimedField = hideTimeFields && !isAllDay;
-  const timedStartDateValue = toDateInputValue(draft.start);
-  const timedStartTimeValue = toTimeInputValue(draft.start) || '09:00';
-  const timedEndTimeValue =
-    toTimeInputValue(draft.end || addHoursToCalendarDateTime(draft.start, 1)) || '10:00';
   const allDayDisplayEndValue = getAllDayDisplayEndValue(draft.start, draft.end);
 
   useEffect(() => {
@@ -200,45 +200,9 @@ export function CalendarEventPopover({
     });
   };
 
-  const updateTimedStart = (nextDate: string, nextTime: string) => {
-    const nextStart = combineDateAndTime(nextDate, nextTime);
-    if (!nextStart) return;
-
-    const nextEnd =
-      combineDateAndTime(nextDate, timedEndTimeValue) || addHoursToCalendarDateTime(nextStart, 1);
-
-    onChangeDraft({
-      ...draft,
-      allDay: false,
-      start: nextStart,
-      end: nextEnd,
-    });
-  };
-
-  const updateTimedEnd = (nextTime: string) => {
-    const nextEnd = combineDateAndTime(timedStartDateValue, nextTime);
-    if (!nextEnd) return;
-
-    onChangeDraft({
-      ...draft,
-      allDay: false,
-      end: nextEnd,
-    });
-  };
-
-  const updateTimedDateOnlyDraft = (nextDate: string) => {
-    const nextStart = combineDateAndTime(nextDate, timedStartTimeValue);
-    if (!nextStart) return;
-
-    const nextEnd =
-      combineDateAndTime(nextDate, timedEndTimeValue) || addHoursToCalendarDateTime(nextStart, 1);
-
-    onChangeDraft({
-      ...draft,
-      allDay: false,
-      start: nextStart,
-      end: nextEnd,
-    });
+  const updateTimedRange = (change: TimedEventChange) => {
+    const next = changeTimedEventRange(draft, change, initialDayOffset);
+    if (next) onChangeDraft({ ...draft, ...next, allDay: false });
   };
 
   const handleToggleAllDay = () => {
@@ -257,17 +221,10 @@ export function CalendarEventPopover({
       return;
     }
 
-    const nextStart = combineDateAndTime(dateValue, '22:00');
-    const nextEnd = combineDateAndTime(dateValue, '23:30');
-
-    if (!nextStart || !nextEnd) return;
-
-    onChangeDraft({
-      ...draft,
-      allDay: false,
-      start: nextStart,
-      end: nextEnd,
-    });
+    const range = getDefaultTimedRange(dateValue);
+    if (!range) return;
+    setInitialDayOffset(0);
+    onChangeDraft({ ...draft, ...range, allDay: false });
   };
 
   if (!open || typeof document === 'undefined') return null;
@@ -389,7 +346,7 @@ export function CalendarEventPopover({
                 <CalendarDateField
                   label="일정 날짜"
                   value={draft.start}
-                  onChange={updateTimedDateOnlyDraft}
+                  onChange={(date) => updateTimedRange({ date })}
                 />
               </div>
             </div>
@@ -405,7 +362,7 @@ export function CalendarEventPopover({
                     <CalendarTimeField
                       label="시작 시간"
                       value={draft.start}
-                      onChange={(nextValue) => updateTimedStart(timedStartDateValue, nextValue)}
+                      onChange={(startTime) => updateTimedRange({ startTime })}
                     />
                   </div>
 
@@ -415,7 +372,7 @@ export function CalendarEventPopover({
                     <CalendarTimeField
                       label="종료 시간"
                       value={draft.end}
-                      onChange={(nextValue) => updateTimedEnd(nextValue)}
+                      onChange={(endTime) => updateTimedRange({ endTime })}
                     />
                   </div>
                 </div>
@@ -430,7 +387,7 @@ export function CalendarEventPopover({
                   <CalendarDateField
                     label="일정 날짜"
                     value={draft.start}
-                    onChange={updateTimedDateOnlyDraft}
+                    onChange={(date) => updateTimedRange({ date })}
                   />
                 </div>
               </div>
