@@ -167,7 +167,7 @@ export default function ProblemQuestionCard({
   );
 
   return (
-    <section className="bg-bg-white w-[960px] rounded-[15px] px-[40px] py-[40px]">
+    <section className="bg-bg-white w-full max-w-[960px] min-w-0 rounded-[15px] px-4 py-10 @min-[640px]:px-10">
       <h1 className="flex items-start gap-[12px] text-[16px] leading-[30px] font-medium">
         <span className="text-secondary-700 shrink-0 tracking-normal">
           문제 {String(question.no).padStart(2, '0')}.
@@ -277,7 +277,7 @@ export default function ProblemQuestionCard({
                   <ProblemMarkdown>{question.explanation}</ProblemMarkdown>
                 </div>
               )}
-              <div className="mt-[16px] w-[330px] overflow-hidden rounded-[10px] border border-gray-300">
+              <div className="rounded-panel mt-4 w-[330px] max-w-full overflow-hidden border border-gray-300">
                 <button
                   type="button"
                   disabled={isBusy}
@@ -342,7 +342,7 @@ export default function ProblemQuestionCard({
         </p>
       )}
 
-      <div className="mt-[32px] flex justify-end gap-[10px]">
+      <div className="mt-8 flex flex-wrap justify-end gap-2.5">
         {isSubmitted ? (
           <>
             {hintButton}
