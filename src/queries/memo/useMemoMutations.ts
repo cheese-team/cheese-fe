@@ -40,7 +40,7 @@ function useInvalidateMemoData(userId: string | undefined) {
 }
 
 export function useSaveMemoMutation(userId: string | undefined) {
-  const invalidateMemoData = useInvalidateMemoData(userId);
+  const client = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ memo, currentMemo }: SaveMemoVariables) => {
@@ -80,7 +80,7 @@ export function useSaveMemoMutation(userId: string | undefined) {
 
       return savedMemo;
     },
-    onSettled: invalidateMemoData,
+    onSettled: (savedMemo) => refreshMemoLists(client, userId, savedMemo),
   });
 }
 
@@ -102,13 +102,14 @@ const memoActions = {
 export type MemoItemAction = keyof typeof memoActions;
 
 export function useMemoItemMutation(userId: string | undefined) {
-  const invalidateMemoData = useInvalidateMemoData(userId);
+  const client = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ action, memoId }: MemoMutationVariables & { action: MemoItemAction }) => {
-      await memoActions[action]({ memoId });
+      const result = await memoActions[action]({ memoId });
+      return result && 'id' in result ? result : undefined;
     },
-    onSettled: invalidateMemoData,
+    onSettled: (deletedMemo) => refreshMemoLists(client, userId, deletedMemo),
   });
 }
 

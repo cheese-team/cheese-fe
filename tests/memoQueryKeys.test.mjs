@@ -127,3 +127,38 @@ test(
     assert.deepEqual(snapshots, [['new'], ['new'], ['new']]);
   },
 );
+
+test('재조회 실패 시 저장한 메모만 갱신하고 삭제된 메모는 다시 편집하지 않는다', async (t) => {
+  const client = new QueryClient();
+  const before = { id: '1', content: 'old' };
+  const saved = { ...before, content: 'new' };
+  const other = { id: '2', content: 'other' };
+  const observe = (source, data) => {
+    const queryKey = memoQueryKeys.list('A', source);
+    client.setQueryData(queryKey, data);
+    const observer = new QueryObserver(client, {
+      queryKey,
+      staleTime: Infinity,
+      retry: false,
+      queryFn: async () => {
+        throw new Error('offline');
+      },
+    });
+    t.after(observer.subscribe(() => {}));
+    return queryKey;
+  };
+  const active = observe('active', [before, other]);
+  const widget = observe('widget', [other]);
+  const anotherUser = memoQueryKeys.list('B', 'active');
+  client.setQueryData(anotherUser, [before]);
+
+  await refreshMemoLists(client, 'A', saved);
+  assert.equal(client.getQueryState(active).status, 'error');
+  assert.deepEqual(client.getQueryData(active), [saved, other]);
+  assert.deepEqual(client.getQueryData(widget), [other]);
+  assert.deepEqual(client.getQueryData(anotherUser), [before]);
+
+  await refreshMemoLists(client, 'A', { ...saved, deleted: true });
+  assert.deepEqual(client.getQueryData(active), [other]);
+  t.after(() => client.clear());
+});

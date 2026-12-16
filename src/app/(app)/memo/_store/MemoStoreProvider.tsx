@@ -193,8 +193,8 @@ export function useMemoStore(source: MemoSource = 'active', enabled = true) {
   const getMemoForEdit = async (id: string) => {
     const edit = widgetEditRef.current;
     if (edit?.id === id && !(await edit.finish())) return;
-    const state = client.getQueryState<Memo[]>(memoQueryKeys.list(sessionUserId, source));
-    if (state?.status === 'success') return state.data?.find((memo) => memo.id === id);
+    const cached = client.getQueryData<Memo[]>(memoQueryKeys.list(sessionUserId, source));
+    return cached?.find((memo) => memo.id === id);
   };
   const {
     mutateAsync: saveMemoAsync,
