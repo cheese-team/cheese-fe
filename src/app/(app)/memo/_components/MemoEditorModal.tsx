@@ -4,6 +4,7 @@ import Image from 'next/image';
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -150,6 +151,13 @@ function MemoEditorModalContent({
   };
 
   const handleEscape = useEffectEvent(handleRequestClose);
+
+  useLayoutEffect(() => {
+    // 편집창은 본문에 배치하되 본문 밖의 탐색과 플로팅 버튼도 함께 잠근다.
+    const controls = document.querySelectorAll('[data-app-controls]:not([inert])');
+    controls.forEach((element) => element.setAttribute('inert', ''));
+    return () => controls.forEach((element) => element.removeAttribute('inert'));
+  }, []);
 
   useEffect(() => {
     const dialog = isCloseConfirmOpen ? closeConfirmRef.current : editorRef.current;

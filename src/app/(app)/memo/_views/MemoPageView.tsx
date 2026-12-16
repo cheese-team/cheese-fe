@@ -243,7 +243,7 @@ function MemoPageContent() {
         </div>
       ) : null}
 
-      <div className="shrink-0 px-6 pt-6 xl:px-[56px] xl:pt-10">
+      <div inert={isEditorOpen} className="shrink-0 px-6 pt-6 xl:px-[56px] xl:pt-10">
         <MemoToolbar
           createButtonRef={createButtonRef}
           filter={filter}
@@ -262,6 +262,7 @@ function MemoPageContent() {
 
       <div
         ref={scrollAreaRef}
+        inert={isEditorOpen}
         data-page-scroll
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-[80px] [scrollbar-width:none] xl:px-[56px] [&::-webkit-scrollbar]:hidden"
       >

@@ -42,7 +42,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <MemoStoreProvider>
         <CalendarStoreProvider>
           <div className="group/app flex min-h-dvh">
-            <AppSidebar />
+            <div data-app-controls className="contents">
+              <AppSidebar />
+            </div>
 
             <div className="flex h-dvh min-w-0 flex-1 flex-col">
               <DemoNotice />
@@ -54,7 +56,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               </main>
             </div>
 
-            <div className="group/floating contents max-md:group-has-[[data-memo-editor]]/app:hidden">
+            <div
+              data-app-controls
+              className="group/floating contents max-md:group-has-[[data-memo-editor]]/app:hidden"
+            >
               <AppScrollToTopButton />
               <MemoFloatingWidget />
             </div>
