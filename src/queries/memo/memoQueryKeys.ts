@@ -9,8 +9,23 @@ export const memoQueryKeys = {
     [...memoQueryKeys.data(userId), source] as const,
 };
 
-/** 닫힌 위젯이나 휴지통을 다시 열 때 저장 전 내용으로 편집을 시작하지 않도록 한다. */
-export async function refreshMemoLists(client: QueryClient, userId: string | undefined) {
+const pendingRefreshes = new WeakMap<QueryClient, Map<string | undefined, Promise<void>>>();
+
+/** 이전 조회가 취소돼도 편집 전환은 같은 사용자의 대체 조회까지 기다린다. */
+export function refreshMemoLists(client: QueryClient, userId: string | undefined) {
+  const byUser = pendingRefreshes.get(client) ?? new Map<string | undefined, Promise<void>>();
+  pendingRefreshes.set(client, byUser);
+
+  const pending: Promise<void> = refetchMemoLists(client, userId).finally(() => {
+    const latest = byUser.get(userId);
+    if (latest !== pending) return latest;
+    byUser.delete(userId);
+  });
+  byUser.set(userId, pending);
+  return pending;
+}
+
+async function refetchMemoLists(client: QueryClient, userId: string | undefined) {
   const queryKey = memoQueryKeys.data(userId);
   // 변경 전에 시작한 첫 조회가 갱신 요청으로 재사용되지 않도록 먼저 취소한다.
   await client.cancelQueries({ queryKey });

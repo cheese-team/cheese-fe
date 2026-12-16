@@ -85,3 +85,45 @@ test(
     assert.deepEqual(client.getQueryData(queryKey), ['deleted']);
   },
 );
+
+test(
+  '같은 계정의 갱신이 교체되면 앞선 호출도 마지막 조회 결과를 기다린다',
+  { timeout: 2000 },
+  async (t) => {
+    const client = new QueryClient();
+    const queryKey = memoQueryKeys.list('A', 'active');
+    client.setQueryData(queryKey, ['old']);
+    const requests = [];
+    const observer = new QueryObserver(client, {
+      queryKey,
+      staleTime: Infinity,
+      queryFn: () => {
+        const request = Promise.withResolvers();
+        requests.push(request);
+        return request.promise;
+      },
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    t.after(() => {
+      unsubscribe();
+      client.clear();
+    });
+
+    const snapshots = [];
+    const refresh = async () => {
+      await refreshMemoLists(client, 'A');
+      snapshots.push(client.getQueryData(queryKey));
+    };
+    const pending = [];
+    for (let i = 0; i < 3; i++) {
+      pending.push(refresh());
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    await refreshMemoLists(client, 'B');
+    assert.equal(requests.length, 3);
+    assert.deepEqual(snapshots, []);
+    requests[2].resolve(['new']);
+    await Promise.all(pending);
+    assert.deepEqual(snapshots, [['new'], ['new'], ['new']]);
+  },
+);
