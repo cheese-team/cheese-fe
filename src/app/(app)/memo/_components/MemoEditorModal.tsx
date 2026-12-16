@@ -152,23 +152,6 @@ function MemoEditorModalContent({
   const handleEscape = useEffectEvent(handleRequestClose);
 
   useEffect(() => {
-    const trigger = document.activeElement;
-    const editor = editorRef.current;
-    return () => {
-      requestAnimationFrame(() => {
-        if (
-          !editor?.isConnected &&
-          trigger instanceof HTMLElement &&
-          trigger.isConnected &&
-          document.activeElement === document.body
-        ) {
-          trigger.focus({ preventScroll: true });
-        }
-      });
-    };
-  }, []);
-
-  useEffect(() => {
     const dialog = isCloseConfirmOpen ? closeConfirmRef.current : editorRef.current;
     if (!dialog) return;
 

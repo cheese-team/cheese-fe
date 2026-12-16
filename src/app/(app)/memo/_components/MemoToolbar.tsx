@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import {
   dropdownContentStyle,
@@ -24,6 +24,7 @@ import MemoSearchIcon from '@/assets/icons/memo/search.svg';
 import type { MemoFilter, MemoSortOrder } from '../_lib/memoList';
 
 type MemoToolbarProps = {
+  createButtonRef: Ref<HTMLButtonElement>;
   filter: MemoFilter;
   sortOrder: MemoSortOrder;
   searchValue: string;
@@ -295,6 +296,7 @@ function MemoSearchBox({
 }
 
 export function MemoToolbar({
+  createButtonRef,
   filter,
   sortOrder,
   searchValue,
@@ -383,6 +385,7 @@ export function MemoToolbar({
       />
 
       <button
+        ref={createButtonRef}
         type="button"
         onClick={onCreate}
         className="bg-secondary-600 rounded-panel flex h-11 w-[76px] shrink-0 items-center justify-center gap-1 px-3 text-[14px] leading-6 font-medium tracking-[-0.02em] text-white"

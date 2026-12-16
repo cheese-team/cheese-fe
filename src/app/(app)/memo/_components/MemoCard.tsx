@@ -26,7 +26,7 @@ type MemoCardProps = {
   onDelete: (id: string) => void;
   onRestore: (id: string) => void;
   onPermanentDelete: (id: string) => void;
-  onEdit: (memo: Memo) => void;
+  onEdit: (memo: Memo, trigger: HTMLElement) => void;
 };
 
 function MemoTitle({
@@ -102,7 +102,7 @@ function MemoActionButton({
   label: string;
   editId?: string;
   pressed?: boolean;
-  onClick: () => void;
+  onClick: (trigger: HTMLButtonElement) => void;
 }) {
   return (
     <button
@@ -112,7 +112,7 @@ function MemoActionButton({
       aria-pressed={pressed}
       onClick={(event) => {
         event.stopPropagation();
-        onClick();
+        onClick(event.currentTarget);
       }}
       className="hover:text-secondary-700 flex size-6 items-center justify-center text-gray-500 transition-colors"
     >
@@ -140,9 +140,9 @@ export function MemoCard({
       data-memo-edit-id={memo.deleted ? undefined : memo.id}
       role="button"
       tabIndex={0}
-      onClick={() => {
+      onClick={(event) => {
         if (!memo.deleted) {
-          onEdit(memo);
+          onEdit(memo, event.currentTarget);
         }
       }}
       onKeyDown={(event) => {
@@ -150,7 +150,7 @@ export function MemoCard({
         if (event.key !== 'Enter' && event.key !== ' ') return;
 
         event.preventDefault();
-        onEdit(memo);
+        onEdit(memo, event.currentTarget);
       }}
       className={cn(
         'relative h-[258px] w-[240px] overflow-hidden rounded-[10px] border bg-white transition-colors',
@@ -228,7 +228,11 @@ export function MemoCard({
                   )}
                 </MemoActionButton>
 
-                <MemoActionButton label="수정" editId={memo.id} onClick={() => onEdit(memo)}>
+                <MemoActionButton
+                  label="수정"
+                  editId={memo.id}
+                  onClick={(trigger) => onEdit(memo, trigger)}
+                >
                   <EditIcon className="size-6" aria-hidden="true" />
                 </MemoActionButton>
 

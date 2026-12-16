@@ -51,6 +51,8 @@ function MemoPageContent() {
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const editorRequest = useRef(0);
+  const createButtonRef = useRef<HTMLButtonElement>(null);
+  const editorOrigin = useRef<{ trigger: HTMLElement; index: number } | null>(null);
 
   const selectedCount = useMemo(
     () => memos.filter((memo) => selectedIds.has(memo.id) && !memo.deleted).length,
@@ -152,18 +154,41 @@ function MemoPageContent() {
 
   const handleOpenCreateEditor = () => {
     editorRequest.current++;
+    editorOrigin.current = null;
     setIsDeleteSelectedWarningVisible(false);
     setEditingMemo(null);
     setIsEditorOpen(true);
   };
 
-  const handleOpenEditEditor = async (memo: Memo) => {
+  const handleOpenEditEditor = async (memo: Memo, trigger: HTMLElement) => {
     const request = ++editorRequest.current;
+    const index = visibleMemos.findIndex((item) => item.memo.id === memo.id);
     const current = await getMemoForEdit(memo.id);
     if (!current || request !== editorRequest.current) return;
+    editorOrigin.current = { trigger, index };
     setIsDeleteSelectedWarningVisible(false);
     setEditingMemo(current);
     setIsEditorOpen(true);
+  };
+
+  const handleCloseEditor = () => {
+    const origin = editorOrigin.current;
+    editorOrigin.current = null;
+    setIsEditorOpen(false);
+    requestAnimationFrame(() => {
+      if (!scrollAreaRef.current || document.activeElement !== document.body) return;
+      if (origin?.trigger.isConnected) {
+        origin.trigger.focus();
+        return;
+      }
+
+      // 삭제나 검색 조건 변경으로 카드가 사라졌으면 그 자리의 다음 카드 또는 마지막 카드로 이동한다.
+      const cards = scrollAreaRef.current.querySelectorAll<HTMLElement>(
+        'article[data-memo-edit-id]',
+      );
+      const adjacent = origin && cards[Math.min(origin.index, cards.length - 1)];
+      (adjacent ?? createButtonRef.current)?.focus();
+    });
   };
 
   const handleSubmitMemo = async (nextMemo: MemoSavePayload) => {
@@ -220,6 +245,7 @@ function MemoPageContent() {
 
       <div className="shrink-0 px-6 pt-6 xl:px-[56px] xl:pt-10">
         <MemoToolbar
+          createButtonRef={createButtonRef}
           filter={filter}
           sortOrder={sortOrder}
           searchValue={searchValue}
@@ -283,7 +309,7 @@ function MemoPageContent() {
       <MemoEditorModal
         open={isEditorOpen}
         memo={editingMemo}
-        onClose={() => setIsEditorOpen(false)}
+        onClose={handleCloseEditor}
         onSubmit={handleSubmitMemo}
         onDelete={handleDelete}
       />
