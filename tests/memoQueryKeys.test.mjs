@@ -59,23 +59,29 @@ test('수정 후 닫힌 위젯의 이전 본문은 비우고 열려 있는 목�
   t.after(() => client.clear());
 });
 
-test('삭제 전에 시작한 휴지통 첫 조회가 늦게 끝나도 갱신 결과를 덮지 않는다', async (t) => {
-  const client = new QueryClient();
-  const queryKey = memoQueryKeys.list('A', 'deleted');
-  const first = Promise.withResolvers();
-  let calls = 0;
-  const observer = new QueryObserver(client, {
-    queryKey,
-    queryFn: () => (++calls === 1 ? first.promise : Promise.resolve(['deleted'])),
-  });
-  const unsubscribe = observer.subscribe(() => {});
-  t.after(() => {
-    unsubscribe();
-    client.clear();
-  });
-  const refresh = refreshMemoLists(client, 'A');
-  first.resolve([]);
-  await refresh;
-  assert.equal(calls, 2);
-  assert.deepEqual(client.getQueryData(queryKey), ['deleted']);
-});
+test(
+  '삭제 전에 시작한 휴지통 첫 조회가 늦게 끝나도 갱신 결과를 덮지 않는다',
+  { timeout: 2000 },
+  async (t) => {
+    const client = new QueryClient();
+    const queryKey = memoQueryKeys.list('A', 'deleted');
+    const first = Promise.withResolvers();
+    let calls = 0;
+    const observer = new QueryObserver(client, {
+      queryKey,
+      queryFn: () => (++calls === 1 ? first.promise : Promise.resolve(['deleted'])),
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    t.after(() => {
+      unsubscribe();
+      client.clear();
+    });
+    await refreshMemoLists(client, 'A');
+    assert.equal(calls, 2);
+    assert.deepEqual(client.getQueryData(queryKey), ['deleted']);
+
+    first.resolve([]);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(client.getQueryData(queryKey), ['deleted']);
+  },
+);
