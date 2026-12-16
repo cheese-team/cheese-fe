@@ -85,6 +85,7 @@ function MemoPageContent() {
   };
 
   const handleChangeFilter = (nextFilter: MemoFilter) => {
+    if (nextFilter !== filter) editorRequest.current++;
     setIsDeleteSelectedWarningVisible(false);
     setFilter(nextFilter);
     resetVisibleMemos();
