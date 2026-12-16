@@ -94,11 +94,13 @@ function MemoCheckButton({ selected, onClick }: { selected?: boolean; onClick: (
 function MemoActionButton({
   children,
   label,
+  editId,
   pressed,
   onClick,
 }: {
   children: ReactNode;
   label: string;
+  editId?: string;
   pressed?: boolean;
   onClick: () => void;
 }) {
@@ -106,6 +108,7 @@ function MemoActionButton({
     <button
       type="button"
       aria-label={label}
+      data-memo-edit-id={editId}
       aria-pressed={pressed}
       onClick={(event) => {
         event.stopPropagation();
@@ -134,6 +137,7 @@ export function MemoCard({
 
   return (
     <article
+      data-memo-edit-id={memo.deleted ? undefined : memo.id}
       role="button"
       tabIndex={0}
       onClick={() => {
@@ -224,7 +228,7 @@ export function MemoCard({
                   )}
                 </MemoActionButton>
 
-                <MemoActionButton label="수정" onClick={() => onEdit(memo)}>
+                <MemoActionButton label="수정" editId={memo.id} onClick={() => onEdit(memo)}>
                   <EditIcon className="size-6" aria-hidden="true" />
                 </MemoActionButton>
 

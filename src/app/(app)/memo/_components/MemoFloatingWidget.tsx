@@ -279,14 +279,14 @@ function MemoWidgetPanel() {
 
     const handlePointerDown = (event: MouseEvent) => {
       if (pendingRef.current) return;
-      if (event.target instanceof Node && activeEditorRef.current?.contains(event.target)) return;
-      // 위젯 버튼은 클릭 시 한 번만 처리한다. mousedown에서 먼저 저장하면 실패 직후 다시 요청할 수 있다.
-      if (
-        event.target instanceof Element &&
-        event.target.closest('[data-memo-widget] button, [data-memo-widget] a')
-      ) {
-        return;
-      }
+      const target = event.target;
+      if (!(target instanceof Element) || activeEditorRef.current?.contains(target)) return;
+      // 위젯 버튼과 같은 메모의 편집 전환은 클릭 핸들러가 저장을 맡는다.
+      if (target.closest('[data-memo-widget] button, [data-memo-widget] a')) return;
+      const editId = target
+        .closest('button, [data-memo-edit-id]')
+        ?.getAttribute('data-memo-edit-id');
+      if (editId && editId === activeDraftRef.current?.original?.id) return;
 
       commitActiveDraft();
     };
