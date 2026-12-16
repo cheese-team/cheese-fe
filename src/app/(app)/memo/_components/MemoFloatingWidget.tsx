@@ -278,6 +278,7 @@ function MemoWidgetPanel() {
     if (!hasDraft || !open || shouldHideWidget) return;
 
     const handlePointerDown = (event: MouseEvent) => {
+      if (pendingRef.current) return;
       if (event.target instanceof Node && activeEditorRef.current?.contains(event.target)) return;
       // 위젯 버튼은 클릭 시 한 번만 처리한다. mousedown에서 먼저 저장하면 실패 직후 다시 요청할 수 있다.
       if (
