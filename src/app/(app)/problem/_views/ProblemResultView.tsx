@@ -15,7 +15,11 @@ import ProblemSolvingHeader from '../_components/ProblemSolvingHeader';
 import { useProblemSolvingSession } from '../_contexts/ProblemSolvingSessionContext';
 import type { ProblemResultRow } from '../_types/problemSolving';
 import { formatElapsedTime } from '../_utils/formatElapsedTime';
-import { canViewProblemResult } from '../_utils/problemNavigation';
+import {
+  canRequestProblemResult,
+  canViewProblemResult,
+  resolveResultQuestions,
+} from '../_utils/problemNavigation';
 
 type ProblemResultViewProps = {
   problemSetId: string;
@@ -33,23 +37,26 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
     problemSetId,
     enabled: currentUserQuery.isSuccess,
   });
-  const canViewResult =
+  const canRequestResult =
     currentUserQuery.isSuccess &&
     detailQuery.isSuccess &&
-    canViewProblemResult(detailQuery.data.questions);
+    canRequestProblemResult(detailQuery.data.questions);
   const resultQuery = useProblemSetResult({
     problemSetId,
-    enabled: canViewResult,
+    enabled: canRequestResult,
   });
   const retryProblemSetMutation = useRetryProblemSetMutation();
   const result =
-    canViewResult &&
+    canRequestResult &&
     resultQuery.data &&
-    canViewProblemResult(resultQuery.data.questions, resultQuery.data.awaitingSelfGradeCount)
+    canViewProblemResult(
+      resolveResultQuestions(detailQuery.data.questions, resultQuery.data.questions),
+      resultQuery.data.awaitingSelfGradeCount,
+    )
       ? resultQuery.data
       : undefined;
   const error =
-    currentUserQuery.error ?? detailQuery.error ?? (canViewResult ? resultQuery.error : null);
+    currentUserQuery.error ?? detailQuery.error ?? (canRequestResult ? resultQuery.error : null);
 
   useEffect(() => {
     if (isHydrated && result && !error) {
@@ -60,7 +67,7 @@ export default function ProblemResultView({ problemSetId }: ProblemResultViewPro
   const isLoading =
     !error &&
     (currentUserQuery.isPending ||
-      (Boolean(userId) && (detailQuery.isPending || (canViewResult && resultQuery.isPending))));
+      (Boolean(userId) && (detailQuery.isPending || (canRequestResult && resultQuery.isPending))));
 
   const isRestarting = retryProblemSetMutation.isPending || retryProblemSetMutation.isSuccess;
   if (isLoading || isRestarting) {

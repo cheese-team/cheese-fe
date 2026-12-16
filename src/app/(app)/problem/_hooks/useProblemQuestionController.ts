@@ -10,15 +10,21 @@ import {
   useSelfGradeProblemQuestionMutation,
   useSubmitProblemAnswerMutation,
 } from '@/queries/problem/useProblemMutations';
-import { useProblemQuestion, useProblemSetDetail } from '@/queries/problem/useProblemQueries';
+import {
+  useProblemQuestion,
+  useProblemSetDetail,
+  useProblemSetResult,
+} from '@/queries/problem/useProblemQueries';
 
 import { useProblemSolvingSession } from '../_contexts/ProblemSolvingSessionContext';
 import type { ProblemAttempt, ProblemSolveStatus } from '../_types/problemSolving';
 import { mapProblemAttempt } from '../_utils/mapProblemAttempt';
 import {
+  canRequestProblemResult,
   canViewProblemResult,
   getNextProblemQuestion,
   isProblemQuestionComplete,
+  resolveResultQuestions,
 } from '../_utils/problemNavigation';
 import { resolveProblemAttempt } from '../_utils/resolveProblemAttempt';
 import { resolveProblemQuestionState } from '../_utils/resolveProblemQuestionState';
@@ -81,16 +87,27 @@ export function useProblemQuestionController({
   const state = resolveProblemQuestionState(currentUserQuery, detailQuery, questionQuery);
   const readyQuestion = state.status === 'ready' ? state.question : undefined;
   const isCurrentComplete = readyQuestion !== undefined && isProblemQuestionComplete(readyQuestion);
+  const summaries = state.status === 'ready' ? state.detail.questions : [];
+  const needsResultCheck =
+    state.status === 'ready' &&
+    isCurrentComplete &&
+    (reviewRequested || state.questionIndex === summaries.length - 1) &&
+    summaries.some((item) => item.status === undefined) &&
+    canRequestProblemResult(summaries);
+  const resultQuery = useProblemSetResult({ problemSetId, enabled: needsResultCheck });
+  const result = needsResultCheck && resultQuery.isSuccess ? resultQuery.data : undefined;
+  const questions = result ? resolveResultQuestions(summaries, result.questions) : summaries;
   const canViewResult =
-    state.status === 'ready' && isCurrentComplete && canViewProblemResult(state.detail.questions);
+    isCurrentComplete && canViewProblemResult(questions, result?.awaitingSelfGradeCount);
   const isReviewMode = reviewRequested && canViewResult;
+  const waitingForResult = needsResultCheck && !result;
   const apiAttempt = useMemo(
     () => (readyQuestion ? mapProblemAttempt(readyQuestion) : undefined),
     [readyQuestion],
   );
 
   useEffect(() => {
-    if (!readyQuestion || !isHydrated || isExitModalOpen || isBusy) return;
+    if (!readyQuestion || !isHydrated || isExitModalOpen || isBusy || waitingForResult) return;
 
     startQuestion(readyQuestion.id, { review: isReviewMode, initialAttempt: apiAttempt });
     return pauseSession;
@@ -99,6 +116,7 @@ export function useProblemQuestionController({
     isHydrated,
     isExitModalOpen,
     isBusy,
+    waitingForResult,
     startQuestion,
     isReviewMode,
     apiAttempt,
@@ -122,9 +140,20 @@ export function useProblemQuestionController({
     return state;
   }
 
+  if (waitingForResult) {
+    if (resultQuery.error) {
+      return {
+        status: 'error',
+        errorMessage: resultQuery.error.message,
+        handleReload: () => void resultQuery.refetch(),
+      } as const;
+    }
+    return { status: 'loading' } as const;
+  }
+
   const { userId, detail, question, questionIndex } = state;
   const previousQuestion = detail.questions[questionIndex - 1];
-  const nextQuestion = getNextProblemQuestion(detail.questions, questionIndex);
+  const nextQuestion = getNextProblemQuestion(questions, questionIndex);
   const isLastQuestion = !nextQuestion;
   const reviewQuery = isReviewMode ? '?from=result' : '';
   const resultHref = `/problem/${problemSetId}/result`;
@@ -293,7 +322,7 @@ export function useProblemQuestionController({
   return {
     status: 'ready',
     question,
-    questions: detail.questions,
+    questions,
     attempt,
     totalElapsedSeconds,
     completedCount: detail.summary.solvedCount,
