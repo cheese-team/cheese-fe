@@ -44,7 +44,7 @@ function MemoTitle({
     <h3
       className={cn(
         'h-[24px] truncate rounded-[5px] px-[8px] text-[14px] leading-[24px] font-bold text-gray-950',
-        'group-focus-visible/card:decoration-secondary-800 group-focus-visible/card:underline group-focus-visible/card:decoration-2 group-focus-visible/card:underline-offset-2',
+        'group-focus-visible/card:underline group-focus-visible/card:decoration-2 group-focus-visible/card:underline-offset-2',
         variant === 'image' ? 'w-[208px]' : 'w-[178px]',
         tagColor?.bgClassName,
       )}
