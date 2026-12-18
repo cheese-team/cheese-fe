@@ -44,6 +44,7 @@ function MemoTitle({
     <h3
       className={cn(
         'h-[24px] truncate rounded-[5px] px-[8px] text-[14px] leading-[24px] font-bold text-gray-950',
+        'group-focus-visible/card:decoration-secondary-800 group-focus-visible/card:underline group-focus-visible/card:decoration-2 group-focus-visible/card:underline-offset-2',
         variant === 'image' ? 'w-[208px]' : 'w-[178px]',
         tagColor?.bgClassName,
       )}
@@ -153,9 +154,9 @@ export function MemoCard({
         onEdit(memo, event.currentTarget);
       }}
       className={cn(
-        'relative h-[258px] w-[240px] overflow-hidden rounded-[10px] border bg-white transition-colors',
+        'group/card rounded-panel relative h-[258px] w-[240px] overflow-hidden border bg-white outline-hidden transition-colors',
         memo.deleted ? 'cursor-default' : 'cursor-pointer',
-        isSelected && !memo.deleted ? 'border-secondary-600 border-2' : 'border-gray-300',
+        isSelected && !memo.deleted ? 'border-secondary-600 border-2' : 'border-gray-400',
       )}
     >
       <MemoCheckButton selected={isSelected} onClick={() => onToggleSelect(memo.id)} />

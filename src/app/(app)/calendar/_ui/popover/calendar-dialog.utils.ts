@@ -31,8 +31,11 @@ export function keepTabInsideDialog(event: ReactKeyboardEvent<HTMLDivElement>, b
 }
 
 /** 포털 제거 이후에도 포커스가 비어 있을 때만 복원한다. */
-export function restoreCalendarFocus(target: Element | null, closingPanel: Element | null) {
-  if (!(target instanceof HTMLElement) || target === document.body) return;
+export function restoreCalendarFocus(
+  target: HTMLElement | undefined,
+  closingPanel: Element | null,
+) {
+  if (!target || target === document.body) return;
   requestAnimationFrame(() => {
     if (
       !closingPanel?.isConnected &&

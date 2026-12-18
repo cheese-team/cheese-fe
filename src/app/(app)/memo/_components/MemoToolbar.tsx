@@ -233,8 +233,8 @@ function MemoSearchBox({
     >
       <div
         className={cn(
-          'rounded-panel flex h-11 w-full items-center gap-2 border p-3 text-gray-500 transition-colors focus-within:ring-2 focus-within:ring-gray-700',
-          open ? 'border-secondary-700' : 'border-gray-300',
+          'rounded-panel focus-within:border-secondary-800 focus-within:ring-secondary-800 flex h-11 w-full items-center gap-2 border p-3 text-gray-500 transition-colors focus-within:ring-1 focus-within:ring-inset',
+          open ? 'border-secondary-700' : 'border-gray-400',
         )}
       >
         <MemoSearchIcon className="size-5 shrink-0" aria-hidden="true" />
@@ -278,7 +278,7 @@ function MemoSearchBox({
                   key={history}
                   type="button"
                   onClick={() => handleSubmit(history)}
-                  className="flex min-h-[34px] w-full items-center px-[14px] text-left text-[13px] font-medium wrap-anywhere text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-950"
+                  className="flex min-h-[34px] w-full items-center px-[14px] text-left text-[13px] font-medium wrap-anywhere text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-950 focus-visible:-outline-offset-2"
                 >
                   {history}
                 </button>

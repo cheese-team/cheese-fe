@@ -26,7 +26,7 @@ export function CalendarViewSwitcher({ value, onChange }: Props) {
               type="button"
               onClick={() => onChange(item.value)}
               className={[
-                'flex h-6 w-[60px] items-center justify-center rounded-[10px] text-[14px] leading-[20px] font-medium tracking-normal transition outline-none',
+                'flex h-6 w-[60px] items-center justify-center rounded-[10px] text-[14px] leading-[20px] font-medium tracking-normal transition',
                 active ? 'bg-bg-white text-gray-700' : 'bg-transparent text-gray-700',
               ].join(' ')}
             >

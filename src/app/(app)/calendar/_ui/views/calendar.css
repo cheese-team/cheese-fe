@@ -860,6 +860,21 @@
     color 0.16s ease;
 }
 
+/* FullCalendar 기본 사각형 강조 대신 칩 안에 키보드 포커스를 표시한다. */
+.fc .calendar-event:focus {
+  outline: none;
+}
+
+.fc .calendar-event:focus::before,
+.fc .calendar-event:focus::after {
+  content: none;
+}
+
+.fc .calendar-event:focus-visible .calendar-event-chip__title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .fc .calendar-event:not(.calendar-event--selected):hover .calendar-event-chip,
 .fc .calendar-event:not(.calendar-event--selected):focus-within .calendar-event-chip {
   border-color: var(--calendar-event-border-hover);
@@ -931,7 +946,8 @@
 .calendar-event-chip__delete:focus-visible {
   opacity: 1;
   pointer-events: auto;
-  outline: 1px solid color-mix(in srgb, var(--color-gray-900) 18%, transparent);
+  outline: 2px solid var(--color-secondary-800);
+  outline-offset: -2px;
 }
 
 .calendar-event-chip__delete-icon {

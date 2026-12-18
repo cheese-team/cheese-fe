@@ -232,7 +232,7 @@ function MemoPageContent() {
   }, [filteredMemos.length, hasMoreMemos]);
 
   return (
-    <main className="relative flex h-[100cqh] min-h-0 min-w-[320px] flex-col overflow-hidden bg-white">
+    <main className="keyboard-controls relative flex h-[100cqh] min-h-0 min-w-[320px] flex-col overflow-hidden bg-white">
       {errorMessage || isDeleteSelectedWarningVisible ? (
         <div
           role="alert"

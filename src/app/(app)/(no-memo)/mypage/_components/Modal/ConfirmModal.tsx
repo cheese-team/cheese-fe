@@ -17,6 +17,7 @@ type ConfirmModalProps = {
   closeDisabled?: boolean;
   cancelText?: string;
   dialogRef?: Ref<HTMLDivElement>;
+  dialogClassName?: string;
   errorMessage?: string;
 };
 
@@ -33,6 +34,7 @@ export default function ConfirmModal({
   closeDisabled,
   cancelText,
   dialogRef,
+  dialogClassName,
   errorMessage,
 }: ConfirmModalProps) {
   return (
@@ -48,6 +50,7 @@ export default function ConfirmModal({
       closeDisabled={closeDisabled}
       cancelText={cancelText}
       dialogRef={dialogRef}
+      dialogClassName={dialogClassName}
       errorMessage={errorMessage}
     >
       <p className="text-[12px] font-medium wrap-anywhere whitespace-pre-line">{description}</p>

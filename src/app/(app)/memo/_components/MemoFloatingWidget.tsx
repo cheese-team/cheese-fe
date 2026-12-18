@@ -104,7 +104,7 @@ function WidgetMemoEditorCard({
       disabled={isPending}
       aria-busy={isPending}
       aria-label="메모 편집"
-      className="rounded-panel relative box-border h-[124px] w-full min-w-0 border border-gray-300 bg-white px-[16px] py-[14px] disabled:opacity-60"
+      className="rounded-panel relative box-border h-[124px] w-full min-w-0 border border-gray-400 bg-white px-[16px] py-[14px] disabled:opacity-60"
     >
       <input
         aria-label="메모 제목"
@@ -172,7 +172,7 @@ function WidgetMemoCard({
   const preview = getMemoPreview(memo);
 
   return (
-    <article className="rounded-panel box-border w-full border border-gray-300 bg-white px-[16px] py-[14px] transition-colors hover:bg-gray-100">
+    <article className="rounded-panel box-border w-full border border-gray-400 bg-white px-[16px] py-[14px] transition-colors hover:bg-gray-100">
       <button type="button" onClick={onToggleExpand} className="block w-full text-left">
         <h3 className="truncate text-[14px] leading-[20px] font-bold text-gray-950">
           {preview.title}
@@ -372,7 +372,7 @@ function MemoWidgetPanel() {
       {open ? (
         <aside
           data-memo-widget="open"
-          className="shadow-memo-widget fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] max-h-[calc(100dvh-30px)] w-[450px] max-w-[calc(100%-30px)] flex-col rounded-[25px] border border-gray-300 bg-white px-[20px] py-[min(4dvh,20px)] max-md:z-50"
+          className="keyboard-controls shadow-memo-widget fixed right-[15px] bottom-[15px] z-40 box-border flex h-[702px] max-h-[calc(100dvh-30px)] w-[450px] max-w-[calc(100%-30px)] flex-col rounded-[25px] border border-gray-300 bg-white px-[20px] py-[min(4dvh,20px)] max-md:z-50"
         >
           <header className="mb-2.5 flex h-8 shrink-0 items-center">
             <Link
@@ -460,7 +460,7 @@ function MemoWidgetPanel() {
           aria-label="메모 위젯 열기"
           data-memo-widget="closed"
           onClick={() => setOpen(true)}
-          className="hover:border-secondary-700 hover:text-secondary-700 fixed right-[36px] bottom-[36px] z-40 flex h-[70px] w-[70px] items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-colors max-sm:z-50"
+          className="hover:border-secondary-700 hover:text-secondary-700 focus-visible:outline-secondary-800 fixed right-[36px] bottom-[36px] z-40 flex h-[70px] w-[70px] items-center justify-center rounded-full border border-gray-300 bg-white text-gray-600 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 max-sm:z-50"
         >
           <MemoWidgetIcon className="block h-[24px] w-[24px] shrink-0" aria-hidden="true" />
         </button>

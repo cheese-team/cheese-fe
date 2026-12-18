@@ -88,7 +88,7 @@ export function CollapsibleColorPicker<T extends string>({
                   onChange(option.value);
                   setOpen(false);
                 }}
-                className="shrink-0 rounded-[5px] transition-transform duration-150 outline-none hover:scale-105"
+                className="focus-visible:outline-secondary-800 shrink-0 rounded-[5px] transition-transform duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:-outline-offset-2"
                 style={{
                   width: `${swatchSlotSize}px`,
                   height: `${swatchSlotSize}px`,

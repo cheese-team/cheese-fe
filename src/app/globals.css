@@ -146,6 +146,14 @@
   }
 }
 
+@layer components {
+  /* 적용한 영역에서만 브라우저 기본 포커스선을 대체한다. 개별 컴포넌트 스타일이 우선한다. */
+  .keyboard-controls :where(button, a):focus-visible {
+    outline: 2px solid var(--color-secondary-800);
+    outline-offset: 2px;
+  }
+}
+
 .memo-rich-editor p.is-editor-empty:first-child::before {
   color: var(--color-gray-500);
   content: attr(data-placeholder);

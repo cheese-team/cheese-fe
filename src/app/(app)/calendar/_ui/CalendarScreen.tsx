@@ -97,7 +97,7 @@ export default function CalendarScreen() {
 
   return (
     <div className="flex h-full min-h-0">
-      <div ref={screenRef} className="flex h-full min-h-0 w-full flex-col">
+      <div ref={screenRef} className="keyboard-controls flex h-full min-h-0 w-full flex-col">
         <div className="shrink-0 pt-[62px]">
           <div className="relative">
             <CalendarToolbar
@@ -138,13 +138,10 @@ export default function CalendarScreen() {
             selectedCreateDraft={createPopover?.draft}
             interactionLocked={isLoading || hasOpenPopover}
             onTitleChange={setTitle}
-            onClickDateCell={({ draft, rect, placement }) => {
-              openCreatePopover({ draft, rect, placement });
-            }}
-            onClickEvent={({ event, rect }) => {
+            onClickDateCell={openCreatePopover}
+            onClickEvent={(anchor) => {
               openEditPopover({
-                event,
-                rect,
+                ...anchor,
                 placement: view === 'day' ? 'cell-center' : 'auto',
               });
             }}
@@ -158,6 +155,7 @@ export default function CalendarScreen() {
             x={createPopover.x}
             y={createPopover.y}
             draft={createPopover.draft}
+            trigger={createPopover.trigger}
             onClose={closeCreatePopover}
             onCommit={handleCommitEvent}
             onChangeDraft={updateCreateDraft}
@@ -170,6 +168,7 @@ export default function CalendarScreen() {
             x={editPopover.x}
             y={editPopover.y}
             draft={editPopover.draft}
+            trigger={editPopover.trigger}
             onClose={closeEditPopover}
             onCommit={handleCommitEvent}
             onChangeDraft={updateEditDraft}

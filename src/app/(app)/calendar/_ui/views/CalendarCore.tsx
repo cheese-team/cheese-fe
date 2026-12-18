@@ -223,6 +223,7 @@ export function CalendarCore({
 
       onClickEvent?.({
         rect: arg.el.getBoundingClientRect(),
+        trigger: arg.el === document.activeElement ? arg.el : undefined,
         event: {
           id: sourceEvent.sourceId,
           title: arg.event.title ?? '',
@@ -243,7 +244,7 @@ export function CalendarCore({
   );
 
   const openDatePopover = useCallback(
-    (date: Date, rect: DOMRect) => {
+    (date: Date, rect: DOMRect, trigger?: HTMLElement) => {
       if (interactionLocked) return;
       const dateKey = normalizeCalendarValue(date, { allDay: true });
       if (!dateKey) return;
@@ -251,6 +252,7 @@ export function CalendarCore({
       if (view !== 'month') {
         onClickDateCell?.({
           rect,
+          trigger,
           draft: {
             title: '',
             start: dateKey,
@@ -266,6 +268,7 @@ export function CalendarCore({
 
       onClickDateCell?.({
         rect,
+        trigger,
         draft: {
           title: '',
           ...range,
@@ -296,6 +299,7 @@ export function CalendarCore({
 
       onClickDateCell?.({
         rect: slotEl.getBoundingClientRect(),
+        trigger: slotEl === document.activeElement ? slotEl : undefined,
         placement: view === 'day' ? 'cell-center' : 'auto',
         draft: {
           title: '',
@@ -566,6 +570,7 @@ export function CalendarCore({
                 openDatePopover(
                   getApi()?.getDate() ?? today,
                   event.currentTarget.getBoundingClientRect(),
+                  event.currentTarget,
                 )
               }
             >

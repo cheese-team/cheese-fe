@@ -320,7 +320,7 @@ function MemoEditorModalContent({
         tabIndex={-1}
         inert={isCloseConfirmOpen}
         aria-busy={isSubmitting}
-        className="shadow-memo-editor rounded-panel flex h-[780px] max-h-full min-h-0 w-full max-w-[1000px] min-w-0 flex-col overflow-hidden border border-gray-300 bg-white"
+        className="shadow-memo-editor rounded-panel flex h-[780px] max-h-full min-h-0 w-full max-w-[1000px] min-w-0 flex-col overflow-hidden border border-gray-300 bg-white outline-none"
       >
         <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-gray-300 bg-gray-100 px-[24px]">
           <div className="flex items-center gap-[8px]">
@@ -341,7 +341,7 @@ function MemoEditorModalContent({
             type="button"
             onClick={handleSubmit}
             disabled={isSaveDisabled}
-            className="bg-secondary-700 rounded-panel flex h-[44px] w-[104px] items-center justify-center gap-[8px] text-[14px] font-medium text-white disabled:cursor-default disabled:opacity-60"
+            className="bg-secondary-600 rounded-panel flex h-11 items-center justify-center gap-3 px-3 text-[14px] font-medium text-white disabled:cursor-default disabled:opacity-60"
           >
             <CreateIcon className="h-[16px] w-[16px]" aria-hidden="true" />
             {pendingAction ? PENDING_LABELS[pendingAction] : memo ? '수정하기' : '생성하기'}
@@ -434,7 +434,7 @@ function MemoEditorModalContent({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="제목"
-            className="mb-[38px] h-[34px] w-full bg-transparent text-[24px] leading-[34px] font-bold text-gray-950 outline-none placeholder:text-gray-500"
+            className="mb-[38px] h-[34px] w-full bg-transparent px-2 text-[24px] leading-[34px] font-bold text-gray-950 outline-none placeholder:text-gray-500"
           />
 
           {imageSrc ? <MemoImagePreview src={imageSrc} /> : <PhotoPlaceholder />}
@@ -448,6 +448,7 @@ function MemoEditorModalContent({
         cancelText="계속 작성하기"
         buttonText="저장하지 않고 닫기"
         dialogRef={closeConfirmRef}
+        dialogClassName="keyboard-controls outline-none"
         closeDisabled={isSubmitting}
         onClose={() => setIsCloseConfirmOpen(false)}
         onConfirm={onClose}

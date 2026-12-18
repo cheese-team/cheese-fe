@@ -27,6 +27,7 @@ type MypageModalLayoutProps = {
   closeDisabled?: boolean;
   cancelText?: string;
   dialogRef?: Ref<HTMLDivElement>;
+  dialogClassName?: string;
 };
 
 export default function MypageModalLayout({
@@ -47,6 +48,7 @@ export default function MypageModalLayout({
   closeDisabled = false,
   cancelText,
   dialogRef,
+  dialogClassName,
 }: MypageModalLayoutProps) {
   const titleId = useId();
   const handleClose = () => {
@@ -62,7 +64,10 @@ export default function MypageModalLayout({
         aria-labelledby={titleId}
         aria-busy={closeDisabled}
         tabIndex={-1}
-        className="max-h-[calc(100dvh-2.5rem)] w-[393px] max-w-full overflow-y-auto rounded-[10px] border border-gray-400 bg-white px-[26px] py-4"
+        className={cn(
+          'max-h-[calc(100dvh-2.5rem)] w-[393px] max-w-full overflow-y-auto rounded-[10px] border border-gray-400 bg-white px-[26px] py-4',
+          dialogClassName,
+        )}
       >
         <div className="mb-5 flex items-center justify-between gap-3">
           <h2

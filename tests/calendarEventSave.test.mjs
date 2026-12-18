@@ -5,7 +5,42 @@ import { saveCalendarEventOnce } from '../src/app/(app)/calendar/_lib/saveCalend
 import {
   getCalendarDialogShortcut,
   keepTabInsideDialog,
+  restoreCalendarFocus,
 } from '../src/app/(app)/calendar/_ui/popover/calendar-dialog.utils.ts';
+
+test('포커스는 실제 일정 버튼이 있고 창이 닫힌 뒤에만 복귀한다', (t) => {
+  const body = {};
+  const sidebar = { isConnected: true, focus: t.mock.fn() };
+  const trigger = { isConnected: true, focus: t.mock.fn() };
+  const panel = { isConnected: true };
+  const frames = [];
+  globalThis.document = { body, activeElement: sidebar };
+  globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.requestAnimationFrame;
+  });
+
+  // 빈 날짜를 클릭했을 때 남아 있는 사이드바 링크는 열기 버튼이 아니다.
+  restoreCalendarFocus(undefined, panel);
+  assert.equal(frames.length, 0);
+  assert.equal(sidebar.focus.mock.callCount(), 0);
+
+  document.activeElement = body;
+  restoreCalendarFocus(trigger, panel);
+  frames.shift()();
+  assert.equal(trigger.focus.mock.callCount(), 0);
+
+  restoreCalendarFocus(trigger, panel);
+  panel.isConnected = false;
+  frames.shift()();
+  assert.equal(trigger.focus.mock.callCount(), 1);
+
+  restoreCalendarFocus(trigger, panel);
+  document.activeElement = sidebar;
+  frames.shift()();
+  assert.equal(trigger.focus.mock.callCount(), 1);
+});
 
 test('저장 중에는 Tab 및 Shift+Tab으로 비활성화된 폼이나 배경으로 이동하지 않는다', () => {
   for (const shiftKey of [true, false]) {

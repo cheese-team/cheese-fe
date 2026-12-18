@@ -11,22 +11,25 @@ export type CalendarPopoverState = {
   x: number;
   y: number;
   draft: CalendarEventDraft;
+  trigger?: HTMLElement;
 };
 
 type CalendarPopoverBoundsRef = {
   current: HTMLElement | null;
 };
 
-type OpenCreatePopoverPayload = {
-  draft: CalendarEventDraft;
+type PopoverAnchor = {
   rect: DOMRect;
   placement?: CalendarPopoverPlacement;
+  trigger?: HTMLElement;
 };
 
-type OpenEditPopoverPayload = {
+export type OpenCreatePopoverPayload = PopoverAnchor & {
+  draft: CalendarEventDraft;
+};
+
+export type OpenEditPopoverPayload = PopoverAnchor & {
   event: Partial<CalendarEventDraft>;
-  rect: DOMRect;
-  placement?: CalendarPopoverPlacement;
 };
 
 const {
@@ -140,7 +143,7 @@ export function useCalendarModal(boundsRef: CalendarPopoverBoundsRef) {
   }, []);
 
   const openCreatePopover = useCallback(
-    ({ rect, draft, placement = 'auto' }: OpenCreatePopoverPayload) => {
+    ({ rect, draft, trigger, placement = 'auto' }: OpenCreatePopoverPayload) => {
       const { x, y } = getPopoverPosition(rect, {
         placement,
         boundsRect: getViewportBounds(),
@@ -150,6 +153,7 @@ export function useCalendarModal(boundsRef: CalendarPopoverBoundsRef) {
       setCreatePopover({
         x,
         y,
+        trigger,
         draft: toEditableDraft(draft),
       });
     },
@@ -157,7 +161,7 @@ export function useCalendarModal(boundsRef: CalendarPopoverBoundsRef) {
   );
 
   const openEditPopover = useCallback(
-    ({ rect, event, placement = 'auto' }: OpenEditPopoverPayload) => {
+    ({ rect, event, trigger, placement = 'auto' }: OpenEditPopoverPayload) => {
       const { x, y } = getPopoverPosition(rect, {
         placement,
         boundsRect: getViewportBounds(),
@@ -167,6 +171,7 @@ export function useCalendarModal(boundsRef: CalendarPopoverBoundsRef) {
       setEditPopover({
         x,
         y,
+        trigger,
         draft: toEditableDraft(event),
       });
     },

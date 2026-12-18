@@ -53,6 +53,7 @@ type CalendarEventPopoverProps = {
   x: number;
   y: number;
   draft: CalendarEventDraft;
+  trigger?: HTMLElement;
   hideTimeFields?: boolean;
   onChangeDraft: (nextDraft: CalendarEventDraft) => void;
   onClose: () => void;
@@ -142,6 +143,7 @@ export function CalendarEventPopover({
   x,
   y,
   draft,
+  trigger,
   hideTimeFields = false,
   onChangeDraft,
   onClose,
@@ -151,7 +153,6 @@ export function CalendarEventPopover({
   const dialogRef = useRef<HTMLDivElement>(null);
   const saveTargetRef = useRef<Element | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
-  const triggerRef = useRef<Element | null>(null);
   const id = useId();
   const [isSaving, setIsSaving] = useState(false);
 
@@ -165,12 +166,10 @@ export function CalendarEventPopover({
   useLayoutEffect(() => {
     if (!open) return;
     const title = titleRef.current;
-    // Strict Mode에서 재실행할 때 이미 포커스된 제목으로 원래 트리거를 덮어쓰지 않는다.
-    if (document.activeElement !== title) triggerRef.current = document.activeElement;
-    const trigger = triggerRef.current;
     title?.focus({ preventScroll: true });
+    // 빈 날짜 클릭 시 이전 사이드바 링크가 activeElement로 남을 수 있다.
     return () => restoreCalendarFocus(trigger, title);
-  }, [open]);
+  }, [open, trigger]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -299,7 +298,7 @@ export function CalendarEventPopover({
       aria-describedby={`${id}-help`}
       aria-busy={isSaving}
       onKeyDown={handleKeyDown}
-      className="shadow-popover rounded-panel fixed z-50 flex scroll-pt-[33px] flex-col items-start gap-[20px] overflow-y-auto overscroll-contain border border-gray-400 bg-white px-[15px] pb-[19px] [scrollbar-width:thin]"
+      className="keyboard-controls shadow-popover rounded-panel fixed z-50 flex scroll-pt-[33px] flex-col items-start gap-[20px] overflow-y-auto overscroll-contain border border-gray-400 bg-white px-[15px] pb-[19px] outline-none [scrollbar-width:thin]"
       style={{
         left,
         top,
@@ -353,7 +352,7 @@ export function CalendarEventPopover({
             })
           }
           placeholder="제목"
-          className="h-[29px] border-b-0 px-[10px] tracking-normal"
+          className="h-[29px] border-b-0 px-[10px] tracking-normal focus-within:border-b-0"
           inputClassName="text-[14px] font-medium"
         />
 
@@ -477,7 +476,7 @@ export function CalendarEventPopover({
           className="ring-tag-gray-200 focus-visible:ring-secondary-600 h-[100px] w-full shrink-0 resize-none overflow-y-auto rounded-[5px] px-3 py-[10px] text-[12px] leading-[16px] font-medium tracking-[-0.02em] text-gray-950 ring-1 outline-none ring-inset placeholder:text-gray-500 focus-visible:ring-2"
         />
 
-        <div className="flex flex-col items-start gap-2 [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-gray-950 [&_button:focus-visible]:ring-inset">
+        <div className="flex flex-col items-start gap-2">
           <div className="h-[14px] text-[12px] leading-[14px] font-medium tracking-normal text-gray-600">
             일정 색상
           </div>
