@@ -239,7 +239,11 @@
   padding: 0;
 }
 
-[data-calendar-view='month'] .fc .fc-dayGridMonth-view .fc-day-other .fc-daygrid-day-frame {
+[data-calendar-view='month']
+  .fc
+  .fc-dayGridMonth-view
+  .fc-day-other
+  .fc-daygrid-day-frame:not(:has(:focus-visible)) {
   opacity: 0.5;
 }
 
@@ -870,9 +874,11 @@
   content: none;
 }
 
-.fc .calendar-event:focus-visible .calendar-event-chip__title {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+/* 주간 보기에서 제목이 가려져도 칩의 안쪽 흰 선이 태그색과 포커스선을 분리한다. */
+.fc .calendar-event:focus-visible .calendar-event-chip {
+  outline: 2px solid var(--color-secondary-800);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px var(--color-bg-white);
 }
 
 .fc .calendar-event:not(.calendar-event--selected):hover .calendar-event-chip,
