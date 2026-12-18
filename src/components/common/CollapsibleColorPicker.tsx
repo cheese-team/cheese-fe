@@ -62,8 +62,9 @@ export function CollapsibleColorPicker<T extends string>({
       className="flex items-center"
       data-color-picker-expanded={open ? 'true' : 'false'}
     >
+      {/* 양 끝 버튼의 포커스선이 잘리지 않도록 실제 배치 너비는 유지하면서 안쪽 여백을 둔다. */}
       <div
-        className="overflow-hidden"
+        className="-m-1 box-content overflow-hidden p-1"
         style={{
           width: `${paletteWidth}px`,
           transition: 'width 240ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -88,7 +89,7 @@ export function CollapsibleColorPicker<T extends string>({
                   onChange(option.value);
                   setOpen(false);
                 }}
-                className="focus-visible:outline-secondary-800 shrink-0 rounded-[5px] transition-transform duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                className="focus-visible:outline-secondary-800 shrink-0 rounded-[5px] transition-transform duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-1"
                 style={{
                   width: `${swatchSlotSize}px`,
                   height: `${swatchSlotSize}px`,
