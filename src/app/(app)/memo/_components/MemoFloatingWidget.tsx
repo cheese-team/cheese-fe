@@ -235,6 +235,7 @@ function MemoWidgetPanel() {
   const [isDraftPending, setIsDraftPending] = useState(false);
 
   const activeDraftRef = useRef<MemoWidgetDraft | null>(null);
+  const failedDraftRef = useRef<MemoWidgetDraft | null>(null);
   const activeEditorRef = useRef<HTMLFieldSetElement | null>(null);
   const pendingRef = useRef<Promise<boolean> | null>(null);
   const nextEditorRef = useRef(0);
@@ -257,6 +258,7 @@ function MemoWidgetPanel() {
       setIsDraftPending(true);
       const request = finishMemoWidgetDraft(currentDraft, action, { saveMemo, deleteMemo }).then(
         (remainingDraft) => {
+          failedDraftRef.current = remainingDraft?.needsResave ? remainingDraft : null;
           handleChangeDraft(remainingDraft);
           setIsDraftPending(false);
           pendingRef.current = null;
@@ -270,6 +272,8 @@ function MemoWidgetPanel() {
   );
 
   const commitActiveDraft = useCallback(() => {
+    // 실패한 버전만 자동 재시도에서 제외한다. 입력을 바꾸거나 직접 저장하면 다시 시도할 수 있다.
+    if (failedDraftRef.current && failedDraftRef.current === activeDraftRef.current) return;
     nextEditorRef.current++;
     void finishDraft('save');
   }, [finishDraft]);
