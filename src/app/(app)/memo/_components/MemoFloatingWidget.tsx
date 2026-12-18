@@ -278,9 +278,11 @@ function MemoWidgetPanel() {
     if (!hasDraft || !open || shouldHideWidget) return;
 
     const handlePointerDown = (event: MouseEvent) => {
-      if (pendingRef.current) return;
+      // 문서 리스너는 위젯이 비활성화돼도 편집 모달 안의 클릭을 받는다.
+      const editor = activeEditorRef.current;
+      if (!editor || editor.closest('[inert]') || pendingRef.current) return;
       const target = event.target;
-      if (!(target instanceof Element) || activeEditorRef.current?.contains(target)) return;
+      if (!(target instanceof Element) || editor.contains(target)) return;
       // 위젯 버튼과 같은 메모의 편집 전환은 클릭 핸들러가 저장을 맡는다.
       if (target.closest('[data-memo-widget] button, [data-memo-widget] a')) return;
       const editId = target
