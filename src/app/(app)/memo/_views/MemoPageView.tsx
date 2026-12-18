@@ -127,7 +127,8 @@ function MemoPageContent() {
     const status = await action(id);
 
     if (status === 'success' || status === 'not-found') {
-      resetVisibleMemos();
+      // 편집창에서 돌아갈 카드가 첫 페이지 밖에 있어도 목록에 남겨 둔다.
+      if (!isEditorOpen) resetVisibleMemos();
       return true;
     }
 
@@ -195,7 +196,7 @@ function MemoPageContent() {
     const status = await saveMemo(nextMemo);
 
     if (status === 'success') {
-      resetVisibleMemos();
+      if (!nextMemo.id) resetVisibleMemos();
       return true;
     }
 
