@@ -26,6 +26,7 @@ import {
 
 type MemoRichEditorProps = {
   value: string;
+  disabled?: boolean;
   onChange: (value: string) => void;
   onDirtyChange?: (hasChanges: boolean) => void;
   children?: ReactNode;
@@ -113,7 +114,7 @@ function TextColorDropdown({ editor }: { editor: Editor | null }) {
       </button>
 
       {open ? (
-        <div className="absolute top-[36px] left-0 z-50 grid w-[116px] grid-cols-4 gap-[6px] rounded-[8px] border border-gray-300 bg-white p-[8px] shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
+        <div className="shadow-floating absolute top-[36px] left-0 z-50 grid w-[116px] grid-cols-4 gap-[6px] rounded-[8px] border border-gray-300 bg-white p-[8px]">
           {TEXT_COLORS.map((option) => {
             const selected = selectedColor.toLowerCase() === option.hex.toLowerCase();
 
@@ -253,7 +254,13 @@ function MemoEditorToolbar({ editor }: { editor: Editor | null }) {
   );
 }
 
-export function MemoRichEditor({ value, onChange, onDirtyChange, children }: MemoRichEditorProps) {
+export function MemoRichEditor({
+  value,
+  disabled = false,
+  onChange,
+  onDirtyChange,
+  children,
+}: MemoRichEditorProps) {
   const initialDocumentRef = useRef<Editor['state']['doc'] | null>(null);
   const editor = useEditor({
     // 입력한 기호가 목록이나 제목으로 자동 변환되지 않도록 한다.
@@ -284,6 +291,7 @@ export function MemoRichEditor({ value, onChange, onDirtyChange, children }: Mem
     immediatelyRender: false,
     editorProps: {
       attributes: {
+        'aria-label': '메모 내용',
         class: cn(
           'memo-rich-editor min-h-[180px] w-full wrap-anywhere outline-none text-[16px] font-medium leading-[24px] text-gray-700',
           '[&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6',
@@ -299,6 +307,11 @@ export function MemoRichEditor({ value, onChange, onDirtyChange, children }: Mem
   });
 
   useEffect(() => {
+    // fieldset은 contenteditable 편집기의 입력과 단축키를 비활성화하지 않는다.
+    editor?.setEditable(!disabled, false);
+  }, [disabled, editor]);
+
+  useEffect(() => {
     if (!editor) return;
     if (editor.getHTML() === value) return;
 
@@ -308,7 +321,7 @@ export function MemoRichEditor({ value, onChange, onDirtyChange, children }: Mem
   }, [editor, value]);
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <fieldset disabled={disabled} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <MemoEditorToolbar editor={editor} />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 [scrollbar-width:none] lg:px-10 lg:py-8 xl:px-[64px] xl:py-[48px] [&::-webkit-scrollbar]:hidden">
@@ -318,6 +331,6 @@ export function MemoRichEditor({ value, onChange, onDirtyChange, children }: Mem
           <EditorContent editor={editor} />
         </div>
       </div>
-    </div>
+    </fieldset>
   );
 }

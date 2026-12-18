@@ -1,5 +1,7 @@
 export type MemoColor = 'gray' | 'pink' | 'orange' | 'green' | 'blue' | 'purple';
 
+export type MemoMutationStatus = 'success' | 'not-found' | 'loading' | 'cancelled' | 'error';
+
 export type Memo = {
   id: string;
   title: string;

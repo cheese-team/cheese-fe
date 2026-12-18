@@ -23,7 +23,7 @@ export function useModalBehavior({
     if (!isOpen || !closeOnEscape) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !e.repeat) onClose();
     };
 
     document.addEventListener('keydown', handleKeyDown);

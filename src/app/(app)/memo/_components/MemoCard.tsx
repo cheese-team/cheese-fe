@@ -26,7 +26,7 @@ type MemoCardProps = {
   onDelete: (id: string) => void;
   onRestore: (id: string) => void;
   onPermanentDelete: (id: string) => void;
-  onEdit: (memo: Memo) => void;
+  onEdit: (memo: Memo, trigger: HTMLElement) => void;
 };
 
 function MemoTitle({
@@ -44,6 +44,7 @@ function MemoTitle({
     <h3
       className={cn(
         'h-[24px] truncate rounded-[5px] px-[8px] text-[14px] leading-[24px] font-bold text-gray-950',
+        'group-focus-visible/card:underline group-focus-visible/card:decoration-2 group-focus-visible/card:underline-offset-2',
         variant === 'image' ? 'w-[208px]' : 'w-[178px]',
         tagColor?.bgClassName,
       )}
@@ -94,22 +95,25 @@ function MemoCheckButton({ selected, onClick }: { selected?: boolean; onClick: (
 function MemoActionButton({
   children,
   label,
+  editId,
   pressed,
   onClick,
 }: {
   children: ReactNode;
   label: string;
+  editId?: string;
   pressed?: boolean;
-  onClick: () => void;
+  onClick: (trigger: HTMLButtonElement) => void;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
+      data-memo-edit-id={editId}
       aria-pressed={pressed}
       onClick={(event) => {
         event.stopPropagation();
-        onClick();
+        onClick(event.currentTarget);
       }}
       className="hover:text-secondary-700 flex size-6 items-center justify-center text-gray-500 transition-colors"
     >
@@ -134,11 +138,12 @@ export function MemoCard({
 
   return (
     <article
+      data-memo-edit-id={memo.deleted ? undefined : memo.id}
       role="button"
       tabIndex={0}
-      onClick={() => {
+      onClick={(event) => {
         if (!memo.deleted) {
-          onEdit(memo);
+          onEdit(memo, event.currentTarget);
         }
       }}
       onKeyDown={(event) => {
@@ -146,12 +151,12 @@ export function MemoCard({
         if (event.key !== 'Enter' && event.key !== ' ') return;
 
         event.preventDefault();
-        onEdit(memo);
+        onEdit(memo, event.currentTarget);
       }}
       className={cn(
-        'relative h-[258px] w-[240px] overflow-hidden rounded-[10px] border bg-white transition-colors',
+        'group/card rounded-panel relative h-[258px] w-[240px] overflow-hidden border bg-white outline-hidden transition-colors',
         memo.deleted ? 'cursor-default' : 'cursor-pointer',
-        isSelected && !memo.deleted ? 'border-secondary-600 border-2' : 'border-gray-300',
+        isSelected && !memo.deleted ? 'border-secondary-600 border-2' : 'border-gray-400',
       )}
     >
       <MemoCheckButton selected={isSelected} onClick={() => onToggleSelect(memo.id)} />
@@ -224,7 +229,11 @@ export function MemoCard({
                   )}
                 </MemoActionButton>
 
-                <MemoActionButton label="수정" onClick={() => onEdit(memo)}>
+                <MemoActionButton
+                  label="수정"
+                  editId={memo.id}
+                  onClick={(trigger) => onEdit(memo, trigger)}
+                >
                   <EditIcon className="size-6" aria-hidden="true" />
                 </MemoActionButton>
 

@@ -1,7 +1,14 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from 'react';
 
 import ConfirmModal from '@/app/(app)/(no-memo)/mypage/_components/Modal/ConfirmModal';
 
@@ -36,6 +43,8 @@ type MemoEditorModalContentProps = {
 const NO_PICTURE_IMAGE_SRC = '/images/nopicture.png';
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+const PENDING_LABELS = { save: '저장 중...', delete: '삭제 중...' };
+type MemoAction = keyof typeof PENDING_LABELS;
 
 const MEMO_COLOR_PICKER_OPTIONS = MEMO_COLOR_OPTIONS.map((option) => ({
   value: option.color,
@@ -81,9 +90,11 @@ function MemoEditorModalContent({
   onDelete,
 }: MemoEditorModalContentProps) {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const editorRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
   const closeConfirmRef = useRef<HTMLDivElement>(null);
-  const closeTriggerRef = useRef<HTMLElement | null>(null);
+  const returnFocusRef = useRef<Element | null>(null);
+  const requestPendingRef = useRef(false);
 
   const [initialValues] = useState(() => ({
     title: memo?.title ?? '',
@@ -103,7 +114,8 @@ function MemoEditorModalContent({
   const [imageErrorMessage, setImageErrorMessage] = useState<string | null>(null);
   const [isDeleteWarningVisible, setIsDeleteWarningVisible] = useState(false);
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingAction, setPendingAction] = useState<MemoAction | null>(null);
+  const isSubmitting = pendingAction !== null;
 
   const hasTitleChanges = memo
     ? (title.trim() || '제목') !== (initialValues.title.trim() || '제목')
@@ -121,33 +133,75 @@ function MemoEditorModalContent({
     Boolean(imageErrorMessage) ||
     Boolean(memo && !hasChanges);
 
-  useEffect(() => {
-    if (!isCloseConfirmOpen) return;
+  const alertMessage = isDeleteWarningVisible
+    ? '메모를 삭제하시겠습니까? 삭제 버튼을 한 번 더 눌러주세요.'
+    : (requestErrorMessage ?? imageErrorMessage);
 
-    const dialog = closeConfirmRef.current;
-    const trigger = closeTriggerRef.current;
-    const fallback = closeButtonRef.current;
-    const frame = requestAnimationFrame(() => dialog?.focus({ preventScroll: true }));
+  const handleRequestClose = () => {
+    if (requestPendingRef.current || isCloseConfirmOpen) return;
+
+    if (!hasChanges) {
+      onClose();
+      return;
+    }
+
+    returnFocusRef.current = document.activeElement;
+    setIsDeleteWarningVisible(false);
+    setIsCloseConfirmOpen(true);
+  };
+
+  const handleEscape = useEffectEvent(handleRequestClose);
+
+  useLayoutEffect(() => {
+    // 편집창은 본문에 배치하되 본문 밖의 탐색과 플로팅 버튼도 함께 잠근다.
+    const controls = document.querySelectorAll('[data-app-controls]:not([inert])');
+    controls.forEach((element) => element.setAttribute('inert', ''));
+    return () => controls.forEach((element) => element.removeAttribute('inert'));
+  }, []);
+
+  useEffect(() => {
+    const dialog = isCloseConfirmOpen ? closeConfirmRef.current : editorRef.current;
+    if (!dialog) return;
+
+    const frame = requestAnimationFrame(() => {
+      const trigger = returnFocusRef.current;
+      if (isCloseConfirmOpen || isSubmitting) {
+        dialog.focus({ preventScroll: true });
+      } else if (
+        trigger instanceof HTMLElement &&
+        dialog.contains(trigger) &&
+        !trigger.matches(':disabled')
+      ) {
+        trigger.focus({ preventScroll: true });
+      } else {
+        titleRef.current?.focus({ preventScroll: true });
+      }
+    });
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || !dialog) return;
-
-      const controls = dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
-      const first = controls[0];
-      const last = controls[controls.length - 1];
-      const activeElement = document.activeElement;
-      if (!first || !last) {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      // 확인창의 Escape는 공통 모달에서 처리한다.
+      if (event.key === 'Escape' && !isCloseConfirmOpen && !event.repeat) {
         event.preventDefault();
-        dialog.focus();
+        handleEscape();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const controls = dialog.querySelectorAll<HTMLElement>(
+        'button:enabled, input:enabled:not([type="file"]), [contenteditable="true"]',
+      );
+      const activeElement = document.activeElement;
+      if (isSubmitting || !controls.length) {
+        event.preventDefault();
+        dialog.focus({ preventScroll: true });
       } else if (
-        event.shiftKey &&
-        (activeElement === first || activeElement === dialog || !dialog.contains(activeElement))
+        activeElement === dialog ||
+        !dialog.contains(activeElement) ||
+        activeElement === controls[event.shiftKey ? 0 : controls.length - 1]
       ) {
         event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (activeElement === last || !dialog.contains(activeElement))) {
-        event.preventDefault();
-        first.focus();
+        controls[event.shiftKey ? controls.length - 1 : 0].focus();
       }
     };
 
@@ -155,29 +209,8 @@ function MemoEditorModalContent({
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('keydown', handleKeyDown);
-      requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return;
-        const target = trigger?.isConnected ? trigger : fallback;
-        if (target?.isConnected) target.focus({ preventScroll: true });
-      });
     };
-  }, [isCloseConfirmOpen]);
-
-  const handleRequestClose = () => {
-    if (isSubmitting || isCloseConfirmOpen) return;
-
-    if (!hasChanges) {
-      onClose();
-      return;
-    }
-
-    const activeElement = document.activeElement;
-    closeTriggerRef.current =
-      activeElement instanceof HTMLElement && activeElement !== document.body
-        ? activeElement
-        : null;
-    setIsCloseConfirmOpen(true);
-  };
+  }, [isCloseConfirmOpen, isSubmitting]);
 
   const handleBackdropMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -190,7 +223,7 @@ function MemoEditorModalContent({
   };
 
   const handleUploadImage = (file?: File) => {
-    if (!file) return;
+    if (!file || requestPendingRef.current) return;
 
     if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
       setImageErrorMessage('jpeg, png, gif, webp 이미지만 업로드할 수 있습니다.');
@@ -214,14 +247,39 @@ function MemoEditorModalContent({
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = async () => {
-    if (isSaveDisabled) return;
+  const runRequest = async (action: MemoAction, request: () => Promise<boolean>) => {
+    if (requestPendingRef.current || isCloseConfirmOpen) return;
 
-    setIsSubmitting(true);
+    returnFocusRef.current = document.activeElement;
+    requestPendingRef.current = true;
+    setIsDeleteWarningVisible(false);
+    setPendingAction(action);
     setRequestErrorMessage(null);
 
     try {
-      const saved = await onSubmit({
+      if (await request()) {
+        onClose();
+        return;
+      }
+    } catch {
+      // 요청 예외와 저장소에서 반환한 실패 상태 모두 현재 초안을 유지한다.
+    } finally {
+      requestPendingRef.current = false;
+      setPendingAction(null);
+    }
+
+    setRequestErrorMessage(
+      action === 'save'
+        ? '메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        : '메모를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    );
+  };
+
+  const handleSubmit = () => {
+    if (isSaveDisabled) return;
+
+    void runRequest('save', () =>
+      onSubmit({
         id: memo?.id,
         createdAt: memo?.createdAt,
         title: title.trim() || '제목',
@@ -233,48 +291,15 @@ function MemoEditorModalContent({
         imageFileId: memo?.imageFileId,
         selected: memo?.selected,
         deleted: memo?.deleted,
-      });
-
-      if (saved) {
-        onClose();
-        return;
-      }
-
-      setRequestErrorMessage('메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-    } catch {
-      setRequestErrorMessage('메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!memo?.id || isSubmitting) return;
-
-    setIsSubmitting(true);
-    setRequestErrorMessage(null);
-
-    try {
-      const deleted = await onDelete(memo.id);
-
-      if (deleted) {
-        onClose();
-        return;
-      }
-
-      setRequestErrorMessage('메모를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-    } catch {
-      setRequestErrorMessage('메모를 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-    } finally {
-      setIsSubmitting(false);
-    }
+      }),
+    );
   };
 
   const handleDeleteClick = () => {
-    if (!memo?.id) return;
+    if (!memo?.id || requestPendingRef.current) return;
 
     if (isDeleteWarningVisible) {
-      void handleConfirmDelete();
+      void runRequest('delete', () => onDelete(memo.id));
       return;
     }
 
@@ -283,17 +308,23 @@ function MemoEditorModalContent({
 
   return (
     <div
-      className="absolute inset-0 z-50 flex items-start justify-center bg-transparent px-6 pt-[clamp(24px,calc((100dvh-780px)/2),150px)] pb-6"
+      className="absolute inset-0 z-50 flex items-start justify-center bg-transparent px-6 pt-[clamp(24px,calc((100dvh-780px)/2),150px)] pb-6 max-sm:fixed max-sm:p-3"
       onMouseDown={handleBackdropMouseDown}
     >
       <section
+        ref={editorRef}
+        data-memo-editor
+        role="dialog"
+        aria-modal="true"
+        aria-label={memo ? '메모 수정' : '메모 작성'}
+        tabIndex={-1}
         inert={isCloseConfirmOpen}
-        className="flex h-[780px] max-h-full min-h-0 w-full max-w-[990px] min-w-0 flex-col overflow-hidden rounded-[8px] border border-gray-300 bg-white shadow-[0_12px_30px_rgba(0,0,0,0.18)]"
+        aria-busy={isSubmitting}
+        className="shadow-memo-editor rounded-panel flex h-[780px] max-h-full min-h-0 w-full max-w-[1000px] min-w-0 flex-col overflow-hidden border border-gray-300 bg-white outline-none"
       >
         <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-gray-300 bg-gray-100 px-[24px]">
           <div className="flex items-center gap-[8px]">
             <button
-              ref={closeButtonRef}
               type="button"
               onClick={handleRequestClose}
               disabled={isSubmitting}
@@ -308,16 +339,20 @@ function MemoEditorModalContent({
 
           <button
             type="button"
-            onClick={() => void handleSubmit()}
+            onClick={handleSubmit}
             disabled={isSaveDisabled}
-            className="bg-secondary-700 flex h-[44px] w-[104px] items-center justify-center gap-[8px] rounded-[10px] text-[14px] font-medium text-white disabled:cursor-default disabled:opacity-60"
+            className="bg-secondary-600 rounded-panel flex h-11 items-center justify-center gap-3 px-3 text-[14px] font-medium text-white disabled:cursor-default disabled:opacity-60"
           >
             <CreateIcon className="h-[16px] w-[16px]" aria-hidden="true" />
-            {isSubmitting ? '저장 중...' : memo ? '수정하기' : '생성하기'}
+            {pendingAction ? PENDING_LABELS[pendingAction] : memo ? '수정하기' : '생성하기'}
           </button>
         </header>
 
-        <div className="flex min-h-[56px] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-gray-300 px-6 py-2 lg:px-8">
+        <fieldset
+          disabled={isSubmitting}
+          aria-label="메모 설정"
+          className="flex min-h-[56px] min-w-0 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-gray-300 px-6 py-2 lg:px-8"
+        >
           <div className="flex items-center gap-[6px]">
             <span className="text-[12px] leading-[18px] font-medium text-gray-600">
               메모 색상 설정
@@ -334,6 +369,7 @@ function MemoEditorModalContent({
             <button
               type="button"
               aria-label="고정"
+              aria-pressed={pinned}
               onClick={() => setPinned((prev) => !prev)}
               className="flex h-[24px] w-[24px] items-center justify-center"
             >
@@ -354,7 +390,6 @@ function MemoEditorModalContent({
               type="button"
               aria-label="대표 이미지 추가"
               onClick={openImagePicker}
-              disabled={isSubmitting}
               className="flex h-[24px] w-[24px] items-center justify-center text-gray-600"
             >
               <MemoPictureIcon
@@ -368,7 +403,6 @@ function MemoEditorModalContent({
                 type="button"
                 aria-label="메모 삭제"
                 onClick={handleDeleteClick}
-                disabled={isSubmitting}
                 className="flex h-[24px] w-[24px] items-center justify-center text-gray-600"
               >
                 <MemoDeleteIcon className="block h-[18px] w-[16px] shrink-0" aria-hidden="true" />
@@ -386,14 +420,21 @@ function MemoEditorModalContent({
               }}
             />
           </div>
-        </div>
+        </fieldset>
 
-        <MemoRichEditor value={content} onChange={setContent} onDirtyChange={setHasContentChanges}>
+        <MemoRichEditor
+          disabled={isSubmitting}
+          value={content}
+          onChange={setContent}
+          onDirtyChange={setHasContentChanges}
+        >
           <input
+            ref={titleRef}
+            aria-label="메모 제목"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="제목"
-            className="mb-[38px] h-[34px] w-full bg-transparent text-[24px] leading-[34px] font-bold text-gray-950 outline-none placeholder:text-gray-500"
+            className="mb-[38px] h-[34px] w-full bg-transparent px-2 text-[24px] leading-[34px] font-bold text-gray-950 outline-none placeholder:text-gray-500"
           />
 
           {imageSrc ? <MemoImagePreview src={imageSrc} /> : <PhotoPlaceholder />}
@@ -407,20 +448,19 @@ function MemoEditorModalContent({
         cancelText="계속 작성하기"
         buttonText="저장하지 않고 닫기"
         dialogRef={closeConfirmRef}
+        dialogClassName="keyboard-controls outline-none"
         closeDisabled={isSubmitting}
         onClose={() => setIsCloseConfirmOpen(false)}
         onConfirm={onClose}
       />
 
-      {requestErrorMessage || imageErrorMessage || isDeleteWarningVisible ? (
+      {alertMessage && !isCloseConfirmOpen ? (
         <div
           role="alert"
           aria-live="assertive"
-          className="bg-tag-red-100 text-error pointer-events-none absolute top-[20px] left-1/2 z-[60] flex min-h-[44px] w-max max-w-[calc(100%-48px)] -translate-x-1/2 items-center rounded-[8px] px-[18px] py-[10px] text-[14px] leading-[20px] font-medium break-keep shadow-[0_6px_20px_rgba(15,23,42,0.14)]"
+          className="bg-tag-red-100 text-feedback-error shadow-feedback pointer-events-none absolute top-[20px] left-1/2 z-[60] flex min-h-[44px] w-max max-w-[calc(100%-48px)] -translate-x-1/2 items-center rounded-[8px] px-[18px] py-[10px] text-[14px] leading-[20px] font-medium break-keep"
         >
-          {requestErrorMessage ??
-            imageErrorMessage ??
-            '메모를 삭제하시겠습니까? 삭제 버튼을 한 번 더 눌러주세요.'}
+          {alertMessage}
         </div>
       ) : null}
     </div>

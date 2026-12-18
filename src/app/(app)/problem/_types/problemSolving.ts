@@ -30,7 +30,7 @@ export type ProblemQuestionListItem = {
   no: number;
   title: string;
   type: ProblemQuestionType;
-  status: ProblemQuestionStatus;
+  status?: ProblemQuestionStatus;
 };
 
 export type ProblemQuestion = {
@@ -85,6 +85,7 @@ export type ProblemResultRow = {
 };
 
 export type ProblemResultQuestion = ProblemQuestionListItem & {
+  status: ProblemResultStatus;
   gradingMode: ProblemGradingMode;
   elapsedSeconds: number;
   myAnswer?: ProblemAnswer;

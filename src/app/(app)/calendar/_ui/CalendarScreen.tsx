@@ -39,77 +39,40 @@ export default function CalendarScreen() {
 
   const hasOpenPopover = Boolean(createPopover || editPopover);
 
-  /**
-   * 새 일정을 저장한다.
-   */
-  const handleCreateEvent = async () => {
-    if (!createPopover) return;
+  const handleCommitEvent = async () => {
+    const popover = editPopover ?? createPopover;
+    if (!popover) return;
 
-    const status = await createEvent(createPopover.draft);
-
-    if (status === 'loading') {
-      return;
-    }
-
-    if (status === 'conflict') {
-      window.alert('해당 시간 칸에는 이미 일정이 있습니다.');
-      return;
-    }
-
-    if (status === 'error') {
-      window.alert('일정 등록에 실패했습니다. 잠시 후 다시 시도해 주세요.');
-      return;
-    }
-
-    if (status !== 'success') {
-      closeCreatePopover();
-      return;
-    }
-
-    closeCreatePopover();
-  };
-
-  /**
-   * 기존 일정을 수정한다.
-   */
-  const handleUpdateEvent = async () => {
-    const editingEventId = editPopover?.draft.id;
-    if (!editingEventId) {
+    if (editPopover && !editPopover.draft.id) {
       closeEditPopover();
       return;
     }
 
-    const status = await updateEvent(editPopover.draft);
+    const status = editPopover
+      ? await updateEvent(popover.draft)
+      : await createEvent(popover.draft);
 
-    if (status === 'loading') {
-      return;
-    }
-
+    if (status === 'loading') return;
     if (status === 'not-found') {
-      const currentEvent = events.find((event) => event.id === editingEventId);
-
-      if (!currentEvent) {
-        closeEditPopover();
-        return;
-      }
+      window.alert('원래 일정을 찾을 수 없습니다. 필요한 내용을 복사한 뒤 창을 닫아 주세요.');
+      return;
     }
-
+    if (status === 'invalid') {
+      window.alert('일정 날짜와 시간을 확인해 주세요.');
+      return;
+    }
     if (status === 'conflict') {
       window.alert('해당 시간 칸에는 이미 일정이 있습니다.');
       return;
     }
-
     if (status === 'error') {
-      window.alert('일정 수정에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+      const action = editPopover ? '수정' : '등록';
+      window.alert(`일정 ${action}에 실패했습니다. 잠시 후 다시 시도해 주세요.`);
       return;
     }
 
-    if (status !== 'success') {
-      closeEditPopover();
-      return;
-    }
-
-    closeEditPopover();
+    if (editPopover) closeEditPopover();
+    else closeCreatePopover();
   };
 
   /**
@@ -134,7 +97,7 @@ export default function CalendarScreen() {
 
   return (
     <div className="flex h-full min-h-0">
-      <div ref={screenRef} className="flex h-full min-h-0 w-full flex-col">
+      <div ref={screenRef} className="keyboard-controls flex h-full min-h-0 w-full flex-col">
         <div className="shrink-0 pt-[62px]">
           <div className="relative">
             <CalendarToolbar
@@ -175,13 +138,10 @@ export default function CalendarScreen() {
             selectedCreateDraft={createPopover?.draft}
             interactionLocked={isLoading || hasOpenPopover}
             onTitleChange={setTitle}
-            onClickDateCell={({ draft, rect, placement }) => {
-              openCreatePopover({ draft, rect, placement });
-            }}
-            onClickEvent={({ event, rect }) => {
+            onClickDateCell={openCreatePopover}
+            onClickEvent={(anchor) => {
               openEditPopover({
-                event,
-                rect,
+                ...anchor,
                 placement: view === 'day' ? 'cell-center' : 'auto',
               });
             }}
@@ -195,8 +155,9 @@ export default function CalendarScreen() {
             x={createPopover.x}
             y={createPopover.y}
             draft={createPopover.draft}
+            trigger={createPopover.trigger}
             onClose={closeCreatePopover}
-            onCommit={handleCreateEvent}
+            onCommit={handleCommitEvent}
             onChangeDraft={updateCreateDraft}
           />
         )}
@@ -207,8 +168,9 @@ export default function CalendarScreen() {
             x={editPopover.x}
             y={editPopover.y}
             draft={editPopover.draft}
+            trigger={editPopover.trigger}
             onClose={closeEditPopover}
-            onCommit={handleUpdateEvent}
+            onCommit={handleCommitEvent}
             onChangeDraft={updateEditDraft}
           />
         )}

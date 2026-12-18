@@ -64,7 +64,7 @@ export default function AppSidebar() {
 
   return (
     <>
-      <aside className="border-border bg-sidebar-bg z-50 flex h-dvh w-[260px] shrink-0 flex-col border-r-2">
+      <aside className="keyboard-controls border-border bg-sidebar-bg z-50 flex h-dvh w-[260px] shrink-0 flex-col border-r-2">
         <div className="flex px-4 pt-[33px] pb-20">
           <Link
             href="/dashboard"

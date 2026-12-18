@@ -12,7 +12,7 @@ import {
 } from '@/api/memo.api';
 import { stripHtml } from '@/lib/textPreview';
 
-import { memoQueryKeys } from './memoQueryKeys';
+import { refreshMemoLists } from './memoQueryKeys';
 
 import type { Memo, MemoSavePayload } from '@/app/(app)/memo/_types/memo';
 
@@ -33,17 +33,14 @@ export type DeleteSelectedMemosVariables = {
   memoIds: string[];
 };
 
-function useInvalidateMemoData() {
+function useInvalidateMemoData(userId: string | undefined) {
   const queryClient = useQueryClient();
 
-  return () =>
-    queryClient.invalidateQueries({
-      queryKey: memoQueryKeys.data(),
-    });
+  return () => refreshMemoLists(queryClient, userId);
 }
 
-export function useSaveMemoMutation() {
-  const invalidateMemoData = useInvalidateMemoData();
+export function useSaveMemoMutation(userId: string | undefined) {
+  const client = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ memo, currentMemo }: SaveMemoVariables) => {
@@ -83,36 +80,41 @@ export function useSaveMemoMutation() {
 
       return savedMemo;
     },
-    onSettled: async () => {
-      await invalidateMemoData();
-    },
+    onSettled: (savedMemo) => refreshMemoLists(client, userId, savedMemo),
   });
 }
 
-export function useToggleMemoPinMutation() {
-  const invalidateMemoData = useInvalidateMemoData();
+export function useToggleMemoPinMutation(userId: string | undefined) {
+  const invalidateMemoData = useInvalidateMemoData(userId);
 
   return useMutation({
     mutationFn: ({ memoId, pinned }: ToggleMemoPinVariables) => updateMemoPin({ memoId, pinned }),
-    onSettled: async () => {
-      await invalidateMemoData();
-    },
+    onSettled: invalidateMemoData,
   });
 }
 
-export function useDeleteMemoMutation() {
-  const invalidateMemoData = useInvalidateMemoData();
+const memoActions = {
+  delete: deleteMemo,
+  restore: restoreMemo,
+  permanentDelete: permanentDeleteMemo,
+};
+
+export type MemoItemAction = keyof typeof memoActions;
+
+export function useMemoItemMutation(userId: string | undefined) {
+  const client = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ memoId }: MemoMutationVariables) => deleteMemo({ memoId }),
-    onSettled: async () => {
-      await invalidateMemoData();
+    mutationFn: async ({ action, memoId }: MemoMutationVariables & { action: MemoItemAction }) => {
+      const result = await memoActions[action]({ memoId });
+      return result && 'id' in result ? result : undefined;
     },
+    onSettled: (deletedMemo) => refreshMemoLists(client, userId, deletedMemo),
   });
 }
 
-export function useDeleteSelectedMemosMutation() {
-  const invalidateMemoData = useInvalidateMemoData();
+export function useDeleteSelectedMemosMutation(userId: string | undefined) {
+  const invalidateMemoData = useInvalidateMemoData(userId);
 
   return useMutation({
     mutationFn: async ({ memoIds }: DeleteSelectedMemosVariables) => {
@@ -125,30 +127,6 @@ export function useDeleteSelectedMemosMutation() {
 
       return results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
     },
-    onSettled: async () => {
-      await invalidateMemoData();
-    },
-  });
-}
-
-export function useRestoreMemoMutation() {
-  const invalidateMemoData = useInvalidateMemoData();
-
-  return useMutation({
-    mutationFn: ({ memoId }: MemoMutationVariables) => restoreMemo({ memoId }),
-    onSettled: async () => {
-      await invalidateMemoData();
-    },
-  });
-}
-
-export function usePermanentDeleteMemoMutation() {
-  const invalidateMemoData = useInvalidateMemoData();
-
-  return useMutation({
-    mutationFn: ({ memoId }: MemoMutationVariables) => permanentDeleteMemo({ memoId }),
-    onSettled: async () => {
-      await invalidateMemoData();
-    },
+    onSettled: invalidateMemoData,
   });
 }
