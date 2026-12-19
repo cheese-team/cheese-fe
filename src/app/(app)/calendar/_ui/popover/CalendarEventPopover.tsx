@@ -1,24 +1,34 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
+import { Button } from '@/components/common/Button';
 import { Input } from '@/components/common/Input';
 import { Select } from '@/components/common/Select';
 import { CollapsibleColorPicker } from '@/components/common/CollapsibleColorPicker';
 import { CalendarDateField } from './CalendarDateField';
 import { CalendarTimeField } from './CalendarTimeField';
+import {
+  getCalendarDialogShortcut,
+  keepTabInsideDialog,
+  restoreCalendarFocus,
+} from './calendar-dialog.utils';
 
 import { cn } from '@/lib/cn';
 import { getTagColor } from '@/lib/tagPalette';
 import {
   addDaysToCalendarDate,
-  addHoursToCalendarDateTime,
-  combineDateAndTime,
+  changeTimedEventRange,
+  getDefaultTimedRange,
+  getInitialDayOffset,
   hasTimePart,
   parseCalendarDate,
   toDateInputValue,
-  toTimeInputValue,
 } from '../../_lib/date';
+import { saveCalendarEventOnce } from '../../_lib/saveCalendarEventOnce';
+import { CALENDAR_EVENT_POPOVER } from '../../_model/constants';
+import type { TimedEventChange } from '../../_lib/date';
 
 import CheckboxIcon from '@/assets/icons/calendar/checkbox.svg';
 import DateIcon from '@/assets/icons/calendar/calendar.svg';
@@ -43,10 +53,11 @@ type CalendarEventPopoverProps = {
   x: number;
   y: number;
   draft: CalendarEventDraft;
+  trigger?: HTMLElement;
   hideTimeFields?: boolean;
   onChangeDraft: (nextDraft: CalendarEventDraft) => void;
   onClose: () => void;
-  onCommit: () => void;
+  onCommit: () => Promise<void>;
 };
 
 const REMINDER_OPTIONS: Option[] = [
@@ -55,6 +66,8 @@ const REMINDER_OPTIONS: Option[] = [
   { label: '30분 전', value: '30' },
   { label: '1시간 전', value: '60' },
 ];
+
+const SAVING_MESSAGE = '일정 저장 중...';
 
 function isReminderMinutes(value: number): value is ReminderMinutes {
   return [5, 10, 30, 60].includes(value);
@@ -69,6 +82,7 @@ const CATEGORY_OPTIONS: Option[] = [
 
 const DATE_TIME_TEXT_CLASS_NAME = 'text-[14px] leading-[17px] font-normal tracking-normal';
 const COMPACT_INPUT_TEXT_CLASS_NAME = 'text-[14px] leading-[17px] font-normal tracking-[-0.02em]';
+const COMPACT_SELECT_ARROW_CLASS_NAME = 'mr-0 size-3 shrink-0 p-px text-gray-400';
 const COMPACT_SELECT_TRIGGER_CLASS_NAME = cn(
   DATE_TIME_TEXT_CLASS_NAME,
   'h-[29px] rounded-[5px] border-0 bg-white px-2 ring-1 ring-gray-300 ring-inset',
@@ -129,39 +143,82 @@ export function CalendarEventPopover({
   x,
   y,
   draft,
+  trigger,
   hideTimeFields = false,
   onChangeDraft,
   onClose,
   onCommit,
 }: CalendarEventPopoverProps) {
-  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const savingRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const saveTargetRef = useRef<Element | null>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const [isSaving, setIsSaving] = useState(false);
 
   const isAllDay = draft.allDay ?? !hasTimePart(draft.start);
+  const [initialDayOffset, setInitialDayOffset] = useState(() =>
+    isAllDay ? 0 : getInitialDayOffset(draft),
+  );
   const showDateOnlyTimedField = hideTimeFields && !isAllDay;
-  const timedStartDateValue = toDateInputValue(draft.start);
-  const timedStartTimeValue = toTimeInputValue(draft.start) || '09:00';
-  const timedEndTimeValue =
-    toTimeInputValue(draft.end || addHoursToCalendarDateTime(draft.start, 1)) || '10:00';
   const allDayDisplayEndValue = getAllDayDisplayEndValue(draft.start, draft.end);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
+    const title = titleRef.current;
+    title?.focus({ preventScroll: true });
+    // 빈 날짜 클릭 시 이전 사이드바 링크가 activeElement로 남을 수 있다.
+    return () => restoreCalendarFocus(trigger, title);
+  }, [open, trigger]);
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isSaving) {
+      dialog.focus({ preventScroll: true });
+      return;
+    }
+    // 실패나 충돌로 창이 남아 있을 때만 저장 직전의 입력 위치로 돌아간다.
+    const target = saveTargetRef.current;
+    saveTargetRef.current = null;
+    if (
+      document.activeElement === dialog &&
+      target instanceof HTMLElement &&
+      dialog.contains(target)
+    ) {
+      target.focus({ preventScroll: true });
+    }
+  }, [isSaving]);
 
-    document.addEventListener('keydown', handleKeyDown);
+  const handleSave = async () => {
+    if (savingRef.current) return;
+    saveTargetRef.current = document.activeElement;
+    try {
+      await saveCalendarEventOnce(savingRef, onCommit, setIsSaving);
+    } catch {
+      window.alert('일정 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+    }
+  };
 
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open, onClose]);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    // 날짜·시간과 Select 포털에서 발생한 키 입력은 해당 패널에서만 처리한다.
+    if (
+      event.defaultPrevented ||
+      !(event.target instanceof HTMLElement) ||
+      !event.currentTarget.contains(event.target)
+    )
+      return;
 
-  const handleClosePopover = () => {
-    onClose();
+    const busy = isSaving || savingRef.current;
+    if (event.key === 'Tab') return keepTabInsideDialog(event, busy);
+    if (busy) return;
+    const isTextInput = event.target instanceof HTMLInputElement && event.target.type === 'text';
+    const shortcut = getCalendarDialogShortcut(event.nativeEvent, isTextInput);
+    if (!shortcut) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (shortcut === 'close') onClose();
+    else void handleSave();
   };
 
   const handleSelectColor = (colorId: EventColorId) => {
@@ -197,45 +254,9 @@ export function CalendarEventPopover({
     });
   };
 
-  const updateTimedStart = (nextDate: string, nextTime: string) => {
-    const nextStart = combineDateAndTime(nextDate, nextTime);
-    if (!nextStart) return;
-
-    const nextEnd =
-      combineDateAndTime(nextDate, timedEndTimeValue) || addHoursToCalendarDateTime(nextStart, 1);
-
-    onChangeDraft({
-      ...draft,
-      allDay: false,
-      start: nextStart,
-      end: nextEnd,
-    });
-  };
-
-  const updateTimedEnd = (nextTime: string) => {
-    const nextEnd = combineDateAndTime(timedStartDateValue, nextTime);
-    if (!nextEnd) return;
-
-    onChangeDraft({
-      ...draft,
-      allDay: false,
-      end: nextEnd,
-    });
-  };
-
-  const updateTimedDateOnlyDraft = (nextDate: string) => {
-    const nextStart = combineDateAndTime(nextDate, timedStartTimeValue);
-    if (!nextStart) return;
-
-    const nextEnd =
-      combineDateAndTime(nextDate, timedEndTimeValue) || addHoursToCalendarDateTime(nextStart, 1);
-
-    onChangeDraft({
-      ...draft,
-      allDay: false,
-      start: nextStart,
-      end: nextEnd,
-    });
+  const updateTimedRange = (change: TimedEventChange) => {
+    const next = changeTimedEventRange(draft, change, initialDayOffset);
+    if (next) onChangeDraft({ ...draft, ...next, allDay: false });
   };
 
   const handleToggleAllDay = () => {
@@ -254,53 +275,65 @@ export function CalendarEventPopover({
       return;
     }
 
-    const nextStart = combineDateAndTime(dateValue, '22:00');
-    const nextEnd = combineDateAndTime(dateValue, '23:30');
-
-    if (!nextStart || !nextEnd) return;
-
-    onChangeDraft({
-      ...draft,
-      allDay: false,
-      start: nextStart,
-      end: nextEnd,
-    });
+    const range = getDefaultTimedRange(dateValue);
+    if (!range) return;
+    setInitialDayOffset(0);
+    onChangeDraft({ ...draft, ...range, allDay: false });
   };
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
-    <>
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 z-40 bg-transparent"
-        onMouseDown={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onCommit();
-        }}
-      />
+  // 셀 기준 좌표는 유지하고, 창 크기가 바뀌면 화면 경계 안으로만 이동한다.
+  const { width, height, viewportPadding: padding } = CALENDAR_EVENT_POPOVER;
+  const left = `clamp(${padding}px, ${x}px, 100% - ${width + padding}px)`;
+  const top = `clamp(${padding}px, ${y}px, 100dvh - ${height + padding}px)`;
 
-      <div
-        ref={popoverRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="일정"
-        className="fixed z-50 flex w-[301px] flex-col items-start gap-[20px] overflow-visible rounded-[10px] bg-white px-4 py-5 shadow-[0_4px_20px_rgba(85,85,85,0.2)] ring-1 ring-gray-400 ring-inset"
-        style={{ left: x, top: y }}
-      >
-        <div className="flex h-[14px] w-full items-center justify-between">
+  const dialog = (
+    <div
+      ref={dialogRef}
+      role="dialog"
+      tabIndex={-1}
+      aria-modal="true"
+      aria-label="일정"
+      aria-describedby={`${id}-help`}
+      aria-busy={isSaving}
+      onKeyDown={handleKeyDown}
+      className="keyboard-controls shadow-popover rounded-panel fixed z-50 flex scroll-pt-[33px] flex-col items-start gap-[20px] overflow-y-auto overscroll-contain border border-gray-400 bg-white px-[15px] pb-[19px] outline-none [scrollbar-width:thin]"
+      style={{
+        left,
+        top,
+        width,
+        maxWidth: `calc(100% - ${padding * 2}px)`,
+        maxHeight: `calc(100dvh - ${top} - ${padding}px)`,
+      }}
+    >
+      <div inert={isSaving} className="contents [&>*]:shrink-0">
+        <div className="sticky top-0 z-10 flex h-[33px] w-full items-center justify-between bg-white pt-[19px]">
           <span className="text-[12px] leading-[14px] font-medium tracking-normal text-gray-950">
-            일정
+            {isSaving ? SAVING_MESSAGE : '일정'}
           </span>
+          <span id={`${id}-help`} className="sr-only">
+            Ctrl 또는 Command와 Enter를 함께 누르면 저장하고 Escape를 누르면 취소합니다.
+          </span>
+          <div className="sr-only focus-within:not-sr-only focus-within:mr-2 focus-within:ml-auto">
+            <Button
+              size={28}
+              variant="outlinePrimary"
+              paddingX={8}
+              disabled={isSaving}
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+              onClick={handleSave}
+            >
+              일정 저장
+            </Button>
+          </div>
 
           <button
             type="button"
-            onClick={handleClosePopover}
+            onClick={() => {
+              if (!savingRef.current) onClose();
+            }}
+            disabled={isSaving}
             className="flex h-3 w-3 items-center justify-center"
             aria-label="닫기"
           >
@@ -309,6 +342,7 @@ export function CalendarEventPopover({
         </div>
 
         <Input
+          ref={titleRef}
           label="일정 제목"
           value={draft.title ?? ''}
           onChange={(event) =>
@@ -318,11 +352,7 @@ export function CalendarEventPopover({
             })
           }
           placeholder="제목"
-          // TODO: Input 스타일 확인
-          // 기존 스타일 코드
-          // className="h-[29px] gap-0 border-b-0 px-[10px] py-0 shadow-[inset_0_-1px_0_var(--color-gray-400)]"
-          // inputClassName="my-0 h-[17px] text-[14px] leading-[17px] font-medium tracking-normal text-gray-950 placeholder:text-gray-500"
-          className="h-[29px] border-b-0 px-[10px] tracking-normal"
+          className="h-[29px] border-b-0 px-[10px] tracking-normal focus-within:border-b-0"
           inputClassName="text-[14px] font-medium"
         />
 
@@ -363,7 +393,7 @@ export function CalendarEventPopover({
                 <CalendarDateField
                   label="일정 날짜"
                   value={draft.start}
-                  onChange={updateTimedDateOnlyDraft}
+                  onChange={(date) => updateTimedRange({ date })}
                 />
               </div>
             </div>
@@ -379,7 +409,7 @@ export function CalendarEventPopover({
                     <CalendarTimeField
                       label="시작 시간"
                       value={draft.start}
-                      onChange={(nextValue) => updateTimedStart(timedStartDateValue, nextValue)}
+                      onChange={(startTime) => updateTimedRange({ startTime })}
                     />
                   </div>
 
@@ -389,7 +419,7 @@ export function CalendarEventPopover({
                     <CalendarTimeField
                       label="종료 시간"
                       value={draft.end}
-                      onChange={(nextValue) => updateTimedEnd(nextValue)}
+                      onChange={(endTime) => updateTimedRange({ endTime })}
                     />
                   </div>
                 </div>
@@ -404,14 +434,14 @@ export function CalendarEventPopover({
                   <CalendarDateField
                     label="일정 날짜"
                     value={draft.start}
-                    onChange={updateTimedDateOnlyDraft}
+                    onChange={(date) => updateTimedRange({ date })}
                   />
                 </div>
               </div>
             </>
           )}
 
-          <label className="flex h-[26px] w-fit cursor-pointer items-center gap-2 text-[12px] leading-[14px] font-normal tracking-normal text-gray-700">
+          <label className="has-[:focus-visible]:outline-secondary-600 flex h-[26px] w-fit cursor-pointer items-center gap-2 text-[12px] leading-[14px] font-normal tracking-normal text-gray-700 has-[:focus-visible]:outline-2">
             <input
               type="checkbox"
               checked={isAllDay}
@@ -434,6 +464,7 @@ export function CalendarEventPopover({
         </div>
 
         <textarea
+          aria-label="일정 메모"
           value={draft.memo ?? ''}
           onChange={(event) =>
             onChangeDraft({
@@ -442,7 +473,7 @@ export function CalendarEventPopover({
             })
           }
           placeholder="메모"
-          className="ring-tag-gray-200 focus:ring-tag-gray-200 h-[100px] w-full shrink-0 resize-none overflow-y-auto rounded-[5px] px-3 py-[10px] text-[12px] leading-[16px] font-medium tracking-[-0.02em] text-gray-950 ring-1 outline-none ring-inset placeholder:text-gray-500"
+          className="ring-tag-gray-200 focus-visible:ring-secondary-600 h-[100px] w-full shrink-0 resize-none overflow-y-auto rounded-[5px] px-3 py-[10px] text-[12px] leading-[16px] font-medium tracking-[-0.02em] text-gray-950 ring-1 outline-none ring-inset placeholder:text-gray-500 focus-visible:ring-2"
         />
 
         <div className="flex flex-col items-start gap-2">
@@ -460,12 +491,13 @@ export function CalendarEventPopover({
         </div>
 
         <div className="flex w-full flex-col gap-1">
-          <div className="flex h-[29px] w-full items-center gap-2 rounded-[5px] px-2 ring-1 ring-gray-300 ring-inset">
+          <div className="focus-within:ring-secondary-600 flex h-[29px] w-full items-center gap-2 rounded-[5px] px-2 ring-1 ring-gray-300 ring-inset focus-within:ring-2">
             <CompactFieldIcon>
               <LocationIcon width={8.4} height={12} aria-hidden />
             </CompactFieldIcon>
 
             <input
+              aria-label="장소"
               value={draft.location ?? ''}
               onChange={(event) =>
                 onChangeDraft({
@@ -481,12 +513,13 @@ export function CalendarEventPopover({
             />
           </div>
 
-          <div className="flex h-[29px] w-full items-center gap-2 rounded-[5px] px-2 ring-1 ring-gray-300 ring-inset">
+          <div className="focus-within:ring-secondary-600 flex h-[29px] w-full items-center gap-2 rounded-[5px] px-2 ring-1 ring-gray-300 ring-inset focus-within:ring-2">
             <CompactFieldIcon>
               <LinkIcon width={12} height={6} aria-hidden />
             </CompactFieldIcon>
 
             <input
+              aria-label="채용정보 URL"
               value={draft.url ?? ''}
               onChange={(event) =>
                 onChangeDraft({
@@ -504,7 +537,11 @@ export function CalendarEventPopover({
 
           <div className="grid grid-cols-2 gap-2">
             {/* TODO: 리마인더 해제 시 reminderMinutes 전달값(null/0 등) 확인 필요 */}
+            <label className="sr-only" htmlFor={`${id}-reminder`}>
+              리마인더
+            </label>
             <Select
+              id={`${id}-reminder`}
               value={draft.reminderMinutes?.toString() ?? ''}
               options={REMINDER_OPTIONS}
               placeholder="리마인더"
@@ -524,11 +561,15 @@ export function CalendarEventPopover({
                 });
               }}
               triggerClassName={COMPACT_SELECT_TRIGGER_CLASS_NAME}
-              contentClassName="shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
-              arrowIconClassName="text-gray-400"
+              contentClassName="shadow-dropdown"
+              arrowIconClassName={COMPACT_SELECT_ARROW_CLASS_NAME}
             />
 
+            <label className="sr-only" htmlFor={`${id}-category`}>
+              일정구분
+            </label>
             <Select
+              id={`${id}-category`}
               value={draft.category ?? ''}
               options={CATEGORY_OPTIONS}
               placeholder="일정구분"
@@ -539,12 +580,35 @@ export function CalendarEventPopover({
                 })
               }
               triggerClassName={COMPACT_SELECT_TRIGGER_CLASS_NAME}
-              contentClassName="shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
-              arrowIconClassName="text-gray-400"
+              contentClassName="shadow-dropdown"
+              arrowIconClassName={COMPACT_SELECT_ARROW_CLASS_NAME}
             />
           </div>
         </div>
       </div>
-    </>
+    </div>
+  );
+
+  return createPortal(
+    <>
+      <span className="sr-only" role="status">
+        {isSaving && SAVING_MESSAGE}
+      </span>
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-40 bg-transparent max-md:z-50"
+        onMouseDown={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void handleSave();
+        }}
+      />
+      {dialog}
+    </>,
+    document.body,
   );
 }

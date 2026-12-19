@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 
 import {
   dropdownContentStyle,
@@ -21,10 +21,10 @@ import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import MemoPinIcon from '@/assets/icons/memo/pin.svg';
 import MemoSearchIcon from '@/assets/icons/memo/search.svg';
 
-type MemoFilter = 'all' | 'pinned' | 'deleted';
-type MemoSortOrder = 'latest' | 'oldest';
+import type { MemoFilter, MemoSortOrder } from '../_lib/memoList';
 
 type MemoToolbarProps = {
+  createButtonRef: Ref<HTMLButtonElement>;
   filter: MemoFilter;
   sortOrder: MemoSortOrder;
   searchValue: string;
@@ -80,7 +80,7 @@ function ToolbarIconButton({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        'flex h-11 w-12 items-center justify-center rounded-[10px] border bg-white transition-colors',
+        'rounded-panel flex h-11 w-12 items-center justify-center border bg-white transition-colors',
         active
           ? 'border-secondary-600 text-secondary-600 border-2'
           : 'hover:border-secondary-600 hover:text-secondary-600 border-gray-400 text-gray-500',
@@ -94,6 +94,40 @@ function ToolbarIconButton({
   );
 }
 
+function useToolbarDropdown<T extends HTMLElement>() {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<T>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    return () => {
+      document.removeEventListener('mousedown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+    };
+  }, [open]);
+
+  const close = () => {
+    setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  };
+
+  const handleEscape = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!open || event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+
+  return { open, setOpen, rootRef, triggerRef, close, handleEscape };
+}
+
 function SortDropdown({
   value,
   onChange,
@@ -101,37 +135,20 @@ function SortDropdown({
   value: MemoSortOrder;
   onChange: (value: MemoSortOrder) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-
+  const { open, setOpen, rootRef, triggerRef, close, handleEscape } =
+    useToolbarDropdown<HTMLButtonElement>();
   const selectedLabel = SORT_OPTIONS.find((option) => option.value === value)?.label ?? '최신순';
 
-  useEffect(() => {
-    if (!open) return;
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!rootRef.current) return;
-      if (rootRef.current.contains(event.target as Node)) return;
-
-      setOpen(false);
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-    };
-  }, [open]);
-
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} onKeyDown={handleEscape} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-label={`메모 정렬: ${selectedLabel}`}
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          'flex h-11 w-[68px] items-center justify-center gap-4 rounded-[10px] border bg-white px-3 transition-colors',
+          'rounded-panel flex h-11 w-[68px] items-center justify-center gap-4 border bg-white px-3 transition-colors',
           open
             ? 'border-secondary-600 text-secondary-600 border-2 px-[11px]'
             : 'hover:border-secondary-600 hover:text-secondary-600 border-gray-400 text-gray-500',
@@ -151,7 +168,7 @@ function SortDropdown({
         <div
           className={cn(
             dropdownContentStyle,
-            'absolute top-[52px] left-0 z-30 flex w-[200px] flex-col gap-2 overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.12)]',
+            'shadow-floating absolute top-[52px] left-0 z-30 flex w-[200px] flex-col gap-2 overflow-hidden',
           )}
         >
           {SORT_OPTIONS.map((option) => {
@@ -163,7 +180,7 @@ function SortDropdown({
                 type="button"
                 onClick={() => {
                   onChange(option.value);
-                  setOpen(false);
+                  close();
                 }}
                 className={cn(
                   dropdownOptionStyle,
@@ -186,77 +203,55 @@ function MemoSearchBox({
   histories,
   onChange,
   onSubmit,
-  onHistorySelect,
 }: {
   value: string;
   histories: readonly string[];
   onChange: (value: string) => void;
   onSubmit: (value: string) => void;
-  onHistorySelect: (value: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const { open, setOpen, rootRef, triggerRef, close, handleEscape } =
+    useToolbarDropdown<HTMLInputElement>();
 
-  useEffect(() => {
-    if (!open) return;
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!rootRef.current) return;
-      if (rootRef.current.contains(event.target as Node)) return;
-
-      setOpen(false);
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-    };
-  }, [open]);
-
-  const handleSubmit = () => {
-    const normalizedValue = value.trim();
-
-    onSubmit(normalizedValue);
-    setOpen(false);
-  };
-
-  const handleHistoryClick = (history: string) => {
-    onHistorySelect(history);
-    setOpen(false);
+  const handleSubmit = (keyword: string) => {
+    onSubmit(keyword);
+    close();
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key !== 'Enter') return;
 
     event.preventDefault();
-    handleSubmit();
+    handleSubmit(value);
   };
 
   return (
     <div
       ref={rootRef}
+      onKeyDown={handleEscape}
       className="relative order-last w-full max-w-[500px] min-w-[240px] @min-[640px]:order-none @min-[640px]:flex-1"
     >
       <div
         className={cn(
-          'flex h-11 w-full items-center gap-2 rounded-[10px] border p-3 text-gray-500 transition-colors',
-          open ? 'border-secondary-700' : 'border-gray-300',
+          'rounded-panel focus-within:border-secondary-800 focus-within:ring-secondary-800 flex h-11 w-full items-center gap-2 border p-3 text-gray-500 transition-colors focus-within:ring-1 focus-within:ring-inset',
+          open ? 'border-secondary-700' : 'border-gray-400',
         )}
       >
         <MemoSearchIcon className="size-5 shrink-0" aria-hidden="true" />
 
         <input
+          ref={triggerRef}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
+          aria-label="메모 검색"
           placeholder="메모 검색"
           className="h-5 min-w-0 flex-1 bg-transparent text-[14px] leading-5 font-medium tracking-[-0.02em] text-gray-800 outline-none placeholder:text-gray-500"
         />
 
         <button
           type="button"
-          aria-label="메모 검색 기록 열기"
+          aria-label={open ? '메모 검색 기록 닫기' : '메모 검색 기록 열기'}
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
           className="hover:text-secondary-700 flex size-6 shrink-0 items-center justify-center text-gray-500 transition-colors"
@@ -269,7 +264,7 @@ function MemoSearchBox({
         <div
           className={cn(
             dropdownContentStyle,
-            'absolute top-[52px] left-0 z-40 w-full overflow-hidden px-0 shadow-[0_8px_24px_rgba(0,0,0,0.12)]',
+            'shadow-floating absolute top-[52px] left-0 z-40 w-full overflow-hidden px-0',
           )}
         >
           <div className="px-[14px] pb-[6px] text-[12px] font-medium text-gray-500">
@@ -282,8 +277,8 @@ function MemoSearchBox({
                 <button
                   key={history}
                   type="button"
-                  onClick={() => handleHistoryClick(history)}
-                  className="flex h-[34px] w-full items-center px-[14px] text-left text-[13px] font-medium text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-950"
+                  onClick={() => handleSubmit(history)}
+                  className="flex min-h-[34px] w-full items-center px-[14px] text-left text-[13px] font-medium wrap-anywhere text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-950 focus-visible:-outline-offset-2"
                 >
                   {history}
                 </button>
@@ -301,6 +296,7 @@ function MemoSearchBox({
 }
 
 export function MemoToolbar({
+  createButtonRef,
   filter,
   sortOrder,
   searchValue,
@@ -322,16 +318,6 @@ export function MemoToolbar({
   );
 
   const handleSearchSubmit = (value: string) => {
-    const normalizedValue = value.trim();
-
-    if (normalizedValue) {
-      addMemoSearchHistory(normalizedValue);
-    }
-
-    onChangeSearchValue(normalizedValue);
-  };
-
-  const handleSearchHistorySelect = (value: string) => {
     const normalizedValue = value.trim();
 
     if (normalizedValue) {
@@ -396,13 +382,13 @@ export function MemoToolbar({
         histories={memoSearchHistories}
         onChange={onChangeSearchValue}
         onSubmit={handleSearchSubmit}
-        onHistorySelect={handleSearchHistorySelect}
       />
 
       <button
+        ref={createButtonRef}
         type="button"
         onClick={onCreate}
-        className="bg-secondary-600 flex h-11 w-[76px] shrink-0 items-center justify-center gap-1 rounded-[10px] px-3 text-[14px] leading-6 font-medium tracking-[-0.02em] text-white"
+        className="bg-secondary-600 rounded-panel flex h-11 w-[76px] shrink-0 items-center justify-center gap-1 px-3 text-[14px] leading-6 font-medium tracking-[-0.02em] text-white"
       >
         <span className="flex size-6 shrink-0 items-center justify-center">
           <CreateIcon className="size-6" aria-hidden="true" />

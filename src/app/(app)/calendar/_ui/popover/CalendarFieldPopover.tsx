@@ -7,6 +7,11 @@ import { createPortal } from 'react-dom';
 import { dropdownContentStyle } from '@/components/common/styles/dropdown';
 import { cn } from '@/lib/cn';
 import DropdownChevronIcon from '@/assets/icons/calendar/dropdown-chevron.svg';
+import { CALENDAR_EVENT_POPOVER } from '../../_model/constants';
+import { keepTabInsideDialog, restoreCalendarFocus } from './calendar-dialog.utils';
+import { getPickerPosition } from './calendar-picker.utils';
+
+const { viewportPadding } = CALENDAR_EVENT_POPOVER;
 
 type CalendarFieldPopoverProps = {
   label: string;
@@ -38,20 +43,12 @@ function FieldPanel({
     if (!panel || !trigger) return;
 
     const updatePosition = () => {
-      const anchor = trigger.getBoundingClientRect();
-      const padding = 12;
-      const gap = 8;
-      panel.style.width = `${Math.min(width, window.innerWidth - padding * 2)}px`;
-      const bounds = panel.getBoundingClientRect();
-      const left = Math.max(
-        padding,
-        Math.min(anchor.left, window.innerWidth - bounds.width - padding),
+      const { left, top } = getPickerPosition(
+        trigger.getBoundingClientRect(),
+        panel.getBoundingClientRect(),
+        document.documentElement,
+        viewportPadding,
       );
-      const below = anchor.bottom + gap;
-      const top =
-        below + bounds.height <= window.innerHeight - padding
-          ? below
-          : Math.max(padding, anchor.top - gap - bounds.height);
       panel.style.left = `${left}px`;
       panel.style.top = `${top}px`;
     };
@@ -66,12 +63,7 @@ function FieldPanel({
     return () => {
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
-      // 포털 제거 후 복원하되, 이미 다른 요소로 이동한 포커스는 유지한다.
-      requestAnimationFrame(() => {
-        if (!panel.isConnected && trigger.isConnected && document.activeElement === document.body) {
-          trigger.focus({ preventScroll: true });
-        }
-      });
+      restoreCalendarFocus(trigger, panel);
     };
   }, [triggerRef, width]);
 
@@ -81,21 +73,7 @@ function FieldPanel({
       event.stopPropagation();
       onClose();
     }
-    if (event.key !== 'Tab') return;
-
-    const buttons = panelRef.current?.querySelectorAll<HTMLButtonElement>(
-      'button:not(:disabled):not([tabindex="-1"])',
-    );
-    if (!buttons?.length) return;
-    const first = buttons[0];
-    const last = buttons[buttons.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    keepTabInsideDialog(event);
   };
 
   return createPortal(
@@ -113,13 +91,19 @@ function FieldPanel({
         ref={panelRef}
         id={id}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-label={label}
         onKeyDown={handleKeyDown}
         className={cn(
           dropdownContentStyle,
-          'fixed top-0 left-0 max-h-[calc(100dvh-24px)] overflow-y-auto text-gray-700 shadow-[0_8px_24px_rgba(15,23,42,0.12)]',
+          'shadow-dropdown fixed top-0 left-0 overflow-y-auto overscroll-contain text-gray-700',
         )}
+        style={{
+          width,
+          maxWidth: `calc(100% - ${viewportPadding * 2}px)`,
+          maxHeight: `calc(100dvh - ${viewportPadding * 2}px)`,
+        }}
       >
         {children}
       </div>

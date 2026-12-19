@@ -93,8 +93,17 @@
   --color-text-placeholder: var(--color-gray-500);
   --color-text-error: var(--color-error);
   --color-text-success: var(--color-success);
+  --color-feedback-error: color-mix(in srgb, var(--color-error) 60%, var(--color-gray-950));
 
   --color-border: var(--color-gray-300);
+
+  --shadow-popover: 0 4px 20px rgb(85 85 85 / 20%);
+  --shadow-dropdown: 0 8px 24px rgb(15 23 42 / 12%);
+  --shadow-floating: 0 8px 24px rgb(0 0 0 / 12%);
+  --shadow-feedback: 0 6px 20px rgb(15 23 42 / 14%);
+  --shadow-memo-editor: 0 4px 25px rgb(85 85 85 / 25%);
+  --shadow-memo-widget: 0 0 25px 3px rgb(94 94 94 / 10%);
+  --radius-panel: 10px;
 
   --color-sidebar-text: var(--color-gray-700);
   --color-sidebar-text-active: var(--color-secondary-800);
@@ -134,6 +143,14 @@
   }
   button:disabled {
     cursor: not-allowed;
+  }
+}
+
+@layer components {
+  /* 적용한 영역에서만 브라우저 기본 포커스선을 대체한다. 개별 컴포넌트 스타일이 우선한다. */
+  .keyboard-controls :where(button, a):focus-visible {
+    outline: 2px solid var(--color-secondary-800);
+    outline-offset: 2px;
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 
+import { CALENDAR_EVENT_POPOVER } from '../_model/constants';
 import type { CalendarEventDraft } from '@/app/(app)/calendar/_model/types';
 
 export type CalendarPopoverPlacement = 'auto' | 'cell-center';
@@ -10,28 +11,33 @@ export type CalendarPopoverState = {
   x: number;
   y: number;
   draft: CalendarEventDraft;
+  trigger?: HTMLElement;
 };
 
 type CalendarPopoverBoundsRef = {
   current: HTMLElement | null;
 };
 
-type OpenCreatePopoverPayload = {
+type PopoverAnchor = {
+  rect: DOMRect;
+  placement?: CalendarPopoverPlacement;
+  trigger?: HTMLElement;
+};
+
+export type OpenCreatePopoverPayload = PopoverAnchor & {
   draft: CalendarEventDraft;
-  rect: DOMRect;
-  placement?: CalendarPopoverPlacement;
 };
 
-type OpenEditPopoverPayload = {
+export type OpenEditPopoverPayload = PopoverAnchor & {
   event: Partial<CalendarEventDraft>;
-  rect: DOMRect;
-  placement?: CalendarPopoverPlacement;
 };
 
-const CREATE_POPOVER_WIDTH = 301;
-const CREATE_POPOVER_HEIGHT = 518;
+const {
+  width: CREATE_POPOVER_WIDTH,
+  height: CREATE_POPOVER_HEIGHT,
+  viewportPadding: VIEWPORT_PADDING,
+} = CALENDAR_EVENT_POPOVER;
 const CREATE_POPOVER_GAP = 0;
-const VIEWPORT_PADDING = 12;
 const CELL_CENTER_BOTTOM_OFFSET = 12;
 
 function clamp(value: number, min: number, max: number) {
@@ -137,7 +143,7 @@ export function useCalendarModal(boundsRef: CalendarPopoverBoundsRef) {
   }, []);
 
   const openCreatePopover = useCallback(
-    ({ rect, draft, placement = 'auto' }: OpenCreatePopoverPayload) => {
+    ({ rect, draft, trigger, placement = 'auto' }: OpenCreatePopoverPayload) => {
       const { x, y } = getPopoverPosition(rect, {
         placement,
         boundsRect: getViewportBounds(),
@@ -147,6 +153,7 @@ export function useCalendarModal(boundsRef: CalendarPopoverBoundsRef) {
       setCreatePopover({
         x,
         y,
+        trigger,
         draft: toEditableDraft(draft),
       });
     },
@@ -154,7 +161,7 @@ export function useCalendarModal(boundsRef: CalendarPopoverBoundsRef) {
   );
 
   const openEditPopover = useCallback(
-    ({ rect, event, placement = 'auto' }: OpenEditPopoverPayload) => {
+    ({ rect, event, trigger, placement = 'auto' }: OpenEditPopoverPayload) => {
       const { x, y } = getPopoverPosition(rect, {
         placement,
         boundsRect: getViewportBounds(),
@@ -164,6 +171,7 @@ export function useCalendarModal(boundsRef: CalendarPopoverBoundsRef) {
       setEditPopover({
         x,
         y,
+        trigger,
         draft: toEditableDraft(event),
       });
     },

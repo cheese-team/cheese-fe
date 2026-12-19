@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
 import { AUTH_SESSION_EVENT, getAuthSessionRevision } from '@/lib/authSession';
+import { authQueryKeys } from '@/queries/auth/authQueryKeys';
+import { trackUserAccess } from '@/queries/auth/currentUserCache';
 
 import type { ReactNode } from 'react';
 
@@ -16,22 +18,23 @@ type QueryProviderProps = {
 export default function QueryProvider({ children, initialSessionRevision }: QueryProviderProps) {
   const revisionRef = useRef(initialSessionRevision);
   const reloadingRef = useRef(false);
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 1000 * 60,
-            gcTime: 1000 * 60 * 10,
-            retry: 1,
-            refetchOnWindowFocus: false,
-          },
-          mutations: {
-            retry: 0,
-          },
+  const [queryClient] = useState(() => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: {
+          staleTime: 1000 * 60,
+          gcTime: 1000 * 60 * 10,
+          retry: 1,
+          refetchOnWindowFocus: false,
         },
-      }),
-  );
+        mutations: {
+          retry: 0,
+        },
+      },
+    });
+    trackUserAccess(client, authQueryKeys.me());
+    return client;
+  });
 
   useEffect(() => {
     const onLocalChange = () => {

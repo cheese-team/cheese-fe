@@ -5,7 +5,8 @@ import type { DateClickArg } from '@fullcalendar/interaction';
 
 import {
   addDaysToCalendarDate,
-  addHoursToCalendarDateTime,
+  getCalendarHourSlots,
+  getTimedEventRange,
   normalizeCalendarValue,
   parseCalendarDate,
 } from '../../_lib/date';
@@ -25,10 +26,6 @@ import type {
 
 function startOfCalendarDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function startOfCalendarHour(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), 0, 0, 0);
 }
 
 export function getAllDayEventEndDate(event: Pick<CalendarEvent, 'start' | 'end'>) {
@@ -161,19 +158,6 @@ function splitAllDayEventByDay(event: CalendarEvent, range: VisibleDateRange | n
   return renderedEvents;
 }
 
-function getTimedEventEndDate(event: Pick<CalendarEvent, 'start' | 'end'>) {
-  const startDate = parseCalendarDate(event.start);
-  if (!startDate) return null;
-
-  const endDate = parseCalendarDate(event.end);
-  if (endDate && endDate > startDate) {
-    return endDate;
-  }
-
-  const fallbackEnd = parseCalendarDate(addHoursToCalendarDateTime(event.start, 1));
-  return fallbackEnd && fallbackEnd > startDate ? fallbackEnd : null;
-}
-
 /**
  * 시간형 일정을 1시간 단위 칩으로 분해한다.
  * 이렇게 분해하면 주간/일간 화면에서 점유하는 모든 슬롯에 칩이 표시된다.
@@ -183,13 +167,11 @@ function splitTimedEventByHour(event: CalendarEvent, range: VisibleDateRange | n
     return [createCalendarEventInput(event)];
   }
 
-  const startDate = parseCalendarDate(event.start);
-  const endDate = getTimedEventEndDate(event);
-
-  if (!startDate || !endDate) {
+  const timedRange = getTimedEventRange(event.start, event.end);
+  if (!timedRange) {
     return [createCalendarEventInput(event)];
   }
-
+  const { start: startDate, end: endDate } = timedRange;
   const visibleStart = range ? range.start : startDate;
   const visibleEnd = range ? range.end : endDate;
   const renderStart = startDate > visibleStart ? startDate : visibleStart;
@@ -201,17 +183,7 @@ function splitTimedEventByHour(event: CalendarEvent, range: VisibleDateRange | n
 
   const renderedEvents: EventInput[] = [];
 
-  for (
-    let cursor = startOfCalendarHour(renderStart);
-    cursor < renderEnd;
-    cursor.setHours(cursor.getHours() + 1, 0, 0, 0)
-  ) {
-    const slotStart = new Date(cursor.getTime());
-    const slotEnd = new Date(cursor.getTime());
-    slotEnd.setHours(slotEnd.getHours() + 1, 0, 0, 0);
-
-    if (slotEnd <= renderStart) continue;
-
+  for (const { start: slotStart, end: slotEnd } of getCalendarHourSlots(renderStart, renderEnd)) {
     const slotKey = normalizeCalendarValue(slotStart, { seconds: false });
     const normalizedStart = normalizeCalendarValue(slotStart);
     const normalizedEnd = normalizeCalendarValue(slotEnd);

@@ -1,14 +1,26 @@
 'use client';
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { hashKey, useQueryClient } from '@tanstack/react-query';
+
+import {
+  getSearchHistoryKey,
+  readSearchHistory,
+  writeSearchHistory,
+} from '@/lib/searchHistoryStorage';
+import { authQueryKeys } from '@/queries/auth/authQueryKeys';
+import { getCachedUserId } from '@/queries/auth/currentUserCache';
 
 const SEARCH_HISTORY_EVENT_NAME = 'cheese-search-history-change';
+const CURRENT_USER_QUERY_HASH = hashKey(authQueryKeys.me());
 
-function getStorageKey(scope: string) {
-  return `cheese:search-histories:${scope}`;
+function getServerSnapshot() {
+  return null;
 }
 
-function parseHistories(snapshot: string, fallbackHistories: readonly string[]) {
+function parseHistories(snapshot: string | null, fallbackHistories: readonly string[]) {
+  if (snapshot === null) return [...fallbackHistories];
+
   try {
     const parsed = JSON.parse(snapshot);
 
@@ -28,32 +40,28 @@ function parseHistories(snapshot: string, fallbackHistories: readonly string[]) 
   }
 }
 
-function emitSearchHistoryChange() {
-  window.dispatchEvent(new Event(SEARCH_HISTORY_EVENT_NAME));
-}
-
 export function useSearchHistories(
   scope: string,
   defaultHistories: readonly string[] = [],
   maxCount = 5,
 ) {
-  const storageKey = getStorageKey(scope);
+  const queryClient = useQueryClient();
 
-  const defaultSnapshot = useMemo(() => {
-    return JSON.stringify(defaultHistories);
-  }, [defaultHistories]);
+  // 검색 화면을 열 때 인증 요청을 추가하지 않고 로그아웃 시 캐시 제거도 감지한다.
+  const subscribeToUser = useCallback(
+    (onChange: () => void) =>
+      queryClient.getQueryCache().subscribe(({ query }) => {
+        if (query.queryHash === CURRENT_USER_QUERY_HASH) onChange();
+      }),
+    [queryClient],
+  );
+  const getCurrentKey = useCallback(
+    () => getSearchHistoryKey(scope, getCachedUserId(queryClient, authQueryKeys.me())),
+    [queryClient, scope],
+  );
 
-  const getSnapshot = useCallback(() => {
-    if (typeof window === 'undefined') {
-      return defaultSnapshot;
-    }
-
-    return window.localStorage.getItem(storageKey) ?? defaultSnapshot;
-  }, [defaultSnapshot, storageKey]);
-
-  const getServerSnapshot = useCallback(() => {
-    return defaultSnapshot;
-  }, [defaultSnapshot]);
+  const storageKey = useSyncExternalStore(subscribeToUser, getCurrentKey, getServerSnapshot);
+  const getSnapshot = useCallback(() => readSearchHistory(storageKey), [storageKey]);
 
   const subscribe = useCallback((onStoreChange: () => void) => {
     if (typeof window === 'undefined') {
@@ -77,12 +85,13 @@ export function useSearchHistories(
 
   const saveHistories = useCallback(
     (nextHistories: string[]) => {
-      if (typeof window === 'undefined') return;
+      if (!storageKey || storageKey !== getCurrentKey()) return;
 
-      window.localStorage.setItem(storageKey, JSON.stringify(nextHistories.slice(0, maxCount)));
-      emitSearchHistoryChange();
+      if (writeSearchHistory(storageKey, nextHistories.slice(0, maxCount))) {
+        window.dispatchEvent(new Event(SEARCH_HISTORY_EVENT_NAME));
+      }
     },
-    [maxCount, storageKey],
+    [getCurrentKey, maxCount, storageKey],
   );
 
   const addHistory = useCallback(

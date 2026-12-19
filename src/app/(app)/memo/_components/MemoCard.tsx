@@ -13,18 +13,20 @@ import MemoPinFilledIcon from '@/assets/icons/memo/pin-filled.svg';
 import MemoReturnIcon from '@/assets/icons/memo/return.svg';
 
 import { getMemoTagColor } from '../_constants/memoColors';
-import { formatMemoDate, stripHtml } from '../_lib/memoText';
+import { formatMemoDate } from '../_lib/memoText';
 import type { Memo } from '../_types/memo';
 import { cn } from '@/lib/cn';
 
 type MemoCardProps = {
   memo: Memo;
+  preview: Pick<Memo, 'title' | 'content'>;
+  isSelected: boolean;
   onToggleSelect: (id: string) => void;
   onTogglePin: (id: string) => void;
   onDelete: (id: string) => void;
   onRestore: (id: string) => void;
   onPermanentDelete: (id: string) => void;
-  onEdit: (memo: Memo) => void;
+  onEdit: (memo: Memo, trigger: HTMLElement) => void;
 };
 
 function MemoTitle({
@@ -42,6 +44,7 @@ function MemoTitle({
     <h3
       className={cn(
         'h-[24px] truncate rounded-[5px] px-[8px] text-[14px] leading-[24px] font-bold text-gray-950',
+        'group-focus-visible/card:underline group-focus-visible/card:decoration-2 group-focus-visible/card:underline-offset-2',
         variant === 'image' ? 'w-[208px]' : 'w-[178px]',
         tagColor?.bgClassName,
       )}
@@ -92,22 +95,25 @@ function MemoCheckButton({ selected, onClick }: { selected?: boolean; onClick: (
 function MemoActionButton({
   children,
   label,
+  editId,
   pressed,
   onClick,
 }: {
   children: ReactNode;
   label: string;
+  editId?: string;
   pressed?: boolean;
-  onClick: () => void;
+  onClick: (trigger: HTMLButtonElement) => void;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
+      data-memo-edit-id={editId}
       aria-pressed={pressed}
       onClick={(event) => {
         event.stopPropagation();
-        onClick();
+        onClick(event.currentTarget);
       }}
       className="hover:text-secondary-700 flex size-6 items-center justify-center text-gray-500 transition-colors"
     >
@@ -118,6 +124,8 @@ function MemoActionButton({
 
 export function MemoCard({
   memo,
+  preview,
+  isSelected,
   onToggleSelect,
   onTogglePin,
   onDelete,
@@ -126,30 +134,29 @@ export function MemoCard({
   onEdit,
 }: MemoCardProps) {
   const hasImage = Boolean(memo.imageSrc);
-  const isSelected = Boolean(memo.selected);
   const isPinned = Boolean(memo.pinned);
-  const previewContent = stripHtml(memo.content);
 
   return (
     <article
+      data-memo-edit-id={memo.deleted ? undefined : memo.id}
       role="button"
       tabIndex={0}
-      onClick={() => {
+      onClick={(event) => {
         if (!memo.deleted) {
-          onEdit(memo);
+          onEdit(memo, event.currentTarget);
         }
       }}
       onKeyDown={(event) => {
-        if (memo.deleted) return;
+        if (memo.deleted || event.target !== event.currentTarget) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
 
         event.preventDefault();
-        onEdit(memo);
+        onEdit(memo, event.currentTarget);
       }}
       className={cn(
-        'relative h-[258px] w-[240px] overflow-hidden rounded-[10px] border bg-white transition-colors',
+        'group/card rounded-panel relative h-[258px] w-[240px] overflow-hidden border bg-white outline-hidden transition-colors',
         memo.deleted ? 'cursor-default' : 'cursor-pointer',
-        isSelected && !memo.deleted ? 'border-secondary-600 border-2' : 'border-gray-300',
+        isSelected && !memo.deleted ? 'border-secondary-600 border-2' : 'border-gray-400',
       )}
     >
       <MemoCheckButton selected={isSelected} onClick={() => onToggleSelect(memo.id)} />
@@ -160,10 +167,10 @@ export function MemoCard({
         </div>
       ) : (
         <div className="h-[176px] px-[16px] pt-[16px]">
-          <MemoTitle title={memo.title} color={memo.color} variant="text" />
+          <MemoTitle title={preview.title} color={memo.color} variant="text" />
 
           <p className="mt-2 [display:-webkit-box] overflow-hidden text-[12px] leading-[17px] font-medium tracking-[-0.02em] text-gray-600 [-webkit-box-orient:vertical] [-webkit-line-clamp:9]">
-            {previewContent || '최대 9줄'}
+            {preview.content || '최대 9줄'}
           </p>
         </div>
       )}
@@ -171,7 +178,7 @@ export function MemoCard({
       <div className={cn('px-[16px]', hasImage ? 'pt-[16px]' : 'pt-0')}>
         {hasImage ? (
           <div className="mb-[12px]">
-            <MemoTitle title={memo.title} color={memo.color} variant="image" />
+            <MemoTitle title={preview.title} color={memo.color} variant="image" />
           </div>
         ) : null}
 
@@ -222,7 +229,11 @@ export function MemoCard({
                   )}
                 </MemoActionButton>
 
-                <MemoActionButton label="수정" onClick={() => onEdit(memo)}>
+                <MemoActionButton
+                  label="수정"
+                  editId={memo.id}
+                  onClick={(trigger) => onEdit(memo, trigger)}
+                >
                   <EditIcon className="size-6" aria-hidden="true" />
                 </MemoActionButton>
 

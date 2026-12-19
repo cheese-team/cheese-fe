@@ -67,7 +67,7 @@ export default function ProblemSetIntroView({ problemSetId }: ProblemSetIntroVie
   }
 
   const firstUnsolvedQuestion = detail.questions.find(
-    (question) => question.status === 'notStarted',
+    (question) => question.status === 'notStarted' || question.status === undefined,
   );
   const firstQuestion =
     detail.questions.find((question) => question.status === 'awaitingSelfGrade') ??

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { useCurrentUser } from '@/queries/auth/useCurrentUser';
@@ -10,12 +10,24 @@ import {
   useSelfGradeProblemQuestionMutation,
   useSubmitProblemAnswerMutation,
 } from '@/queries/problem/useProblemMutations';
-import { useProblemQuestion, useProblemSetDetail } from '@/queries/problem/useProblemQueries';
+import {
+  useProblemQuestion,
+  useProblemSetDetail,
+  useProblemSetResult,
+} from '@/queries/problem/useProblemQueries';
 
 import { useProblemSolvingSession } from '../_contexts/ProblemSolvingSessionContext';
 import type { ProblemAttempt, ProblemSolveStatus } from '../_types/problemSolving';
 import { mapProblemAttempt } from '../_utils/mapProblemAttempt';
+import {
+  canRequestProblemResult,
+  canViewProblemResult,
+  getNextProblemQuestion,
+  isProblemQuestionComplete,
+  resolveResultQuestions,
+} from '../_utils/problemNavigation';
 import { resolveProblemAttempt } from '../_utils/resolveProblemAttempt';
+import { resolveProblemQuestionState } from '../_utils/resolveProblemQuestionState';
 
 type UseProblemQuestionControllerOptions = {
   problemSetId: string;
@@ -29,7 +41,7 @@ type GradedStatus = Exclude<ProblemSolveStatus, 'pending'>;
 export function useProblemQuestionController({
   problemSetId,
   questionId,
-  isReviewMode = false,
+  isReviewMode: reviewRequested = false,
 }: UseProblemQuestionControllerOptions) {
   const router = useRouter();
   const {
@@ -48,11 +60,10 @@ export function useProblemQuestionController({
 
   const [isTocOpen, setIsTocOpen] = useState(false);
   const [isExitModalOpen, setIsExitModalOpen] = useState(false);
-  const [isNavigating, setIsNavigating] = useState(false);
+  const [isNavigating, startNavigation] = useTransition();
   const navigationPending = useRef(false);
 
   const currentUserQuery = useCurrentUser();
-  const userId = currentUserQuery.data?.account.userId;
   const detailQuery = useProblemSetDetail({
     problemSetId,
     enabled: currentUserQuery.isSuccess,
@@ -73,33 +84,44 @@ export function useProblemQuestionController({
     selfGradeMutation.isPending ||
     retryQuestionMutation.isPending;
 
+  const state = resolveProblemQuestionState(currentUserQuery, detailQuery, questionQuery);
+  const readyQuestion = state.status === 'ready' ? state.question : undefined;
+  const isCurrentComplete = readyQuestion !== undefined && isProblemQuestionComplete(readyQuestion);
+  const summaries = state.status === 'ready' ? state.detail.questions : [];
+  const needsResultCheck =
+    state.status === 'ready' &&
+    isCurrentComplete &&
+    (reviewRequested || state.questionIndex === summaries.length - 1) &&
+    summaries.some((item) => item.status === undefined) &&
+    canRequestProblemResult(summaries);
+  const resultQuery = useProblemSetResult({ problemSetId, enabled: needsResultCheck });
+  const result = needsResultCheck && resultQuery.isSuccess ? resultQuery.data : undefined;
+  const questions = result ? resolveResultQuestions(summaries, result.questions) : summaries;
+  const canViewResult =
+    isCurrentComplete && canViewProblemResult(questions, result?.awaitingSelfGradeCount);
+  const isReviewMode = reviewRequested && canViewResult;
+  const waitingForResult = needsResultCheck && !result;
   const apiAttempt = useMemo(
-    () => (questionQuery.data ? mapProblemAttempt(questionQuery.data) : undefined),
-    [questionQuery.data],
+    () => (readyQuestion ? mapProblemAttempt(readyQuestion) : undefined),
+    [readyQuestion],
   );
-  const question = questionQuery.data;
 
   useEffect(() => {
-    if (isHydrated && question && apiAttempt && !isExitModalOpen && !isNavigating) {
-      startQuestion(question.id, { review: isReviewMode, initialAttempt: apiAttempt });
-    }
+    if (!readyQuestion || !isHydrated || isExitModalOpen || isBusy || waitingForResult) return;
+
+    startQuestion(readyQuestion.id, { review: isReviewMode, initialAttempt: apiAttempt });
     return pauseSession;
   }, [
-    apiAttempt,
+    readyQuestion,
     isHydrated,
-    isReviewMode,
-    question,
-    startQuestion,
-    pauseSession,
     isExitModalOpen,
-    isNavigating,
+    isBusy,
+    waitingForResult,
+    startQuestion,
+    isReviewMode,
+    apiAttempt,
+    pauseSession,
   ]);
-
-  const error = currentUserQuery.error ?? detailQuery.error ?? questionQuery.error;
-  const isLoading =
-    !error &&
-    (currentUserQuery.isPending ||
-      (Boolean(userId) && (detailQuery.isPending || questionQuery.isPending)));
 
   const handleReload = () => {
     if (currentUserQuery.error) {
@@ -110,52 +132,46 @@ export function useProblemQuestionController({
     void Promise.all([detailQuery.refetch(), questionQuery.refetch()]);
   };
 
-  if (isLoading) {
+  if (state.status === 'error') {
+    return { ...state, handleReload };
+  }
+
+  if (state.status !== 'ready') {
+    return state;
+  }
+
+  if (waitingForResult) {
+    if (resultQuery.error) {
+      return {
+        status: 'error',
+        errorMessage: resultQuery.error.message,
+        handleReload: () => void resultQuery.refetch(),
+      } as const;
+    }
     return { status: 'loading' } as const;
   }
 
-  const detail = detailQuery.data;
-  if (!userId || !detail || !question || !apiAttempt || error) {
-    return {
-      status: 'error',
-      errorMessage: error instanceof Error ? error.message : '문제를 찾을 수 없습니다.',
-      handleReload,
-    } as const;
-  }
-
-  const questionIndex = detail.questions.findIndex((item) => item.id === question.id);
-  if (questionIndex < 0) {
-    return { status: 'not-in-set' } as const;
-  }
-
+  const { userId, detail, question, questionIndex } = state;
   const previousQuestion = detail.questions[questionIndex - 1];
-  const sequentialNextQuestion = detail.questions[questionIndex + 1];
-  const nextQuestion =
-    sequentialNextQuestion ??
-    (!isReviewMode
-      ? detail.questions.find(
-          (item) =>
-            item.id !== question.id &&
-            item.status === 'notStarted' &&
-            !attempts[item.id]?.submitted,
-        )
-      : undefined);
+  const nextQuestion = getNextProblemQuestion(questions, questionIndex);
   const isLastQuestion = !nextQuestion;
   const reviewQuery = isReviewMode ? '?from=result' : '';
+  const resultHref = `/problem/${problemSetId}/result`;
+  const nextHref = nextQuestion
+    ? `/problem/${problemSetId}/questions/${nextQuestion.id}${reviewQuery}`
+    : canViewResult
+      ? resultHref
+      : undefined;
+  const canMoveNext = isCurrentComplete && Boolean(nextHref);
   const attempt = resolveProblemAttempt({
     serverAttempt: apiAttempt,
     sessionAttempt: attempts[question.id],
   });
 
   const handleNext = () => {
-    if (isBusy) return;
-    if (!nextQuestion) {
-      finishSession();
-      router.push(`/problem/${problemSetId}/result`);
-      return;
-    }
-
-    router.push(`/problem/${problemSetId}/questions/${nextQuestion.id}${reviewQuery}`);
+    if (isBusy || !canMoveNext || !nextHref) return;
+    if (isLastQuestion) finishSession();
+    router.push(nextHref);
   };
 
   const handleOpenToc = () => {
@@ -168,7 +184,6 @@ export function useProblemQuestionController({
 
   const handleOpenExitModal = () => {
     if (isBusy) return;
-    pauseSession();
     setIsTocOpen(false);
     setIsExitModalOpen(true);
   };
@@ -176,17 +191,13 @@ export function useProblemQuestionController({
   const handleCloseExitModal = () => {
     if (isBusy) return;
     setIsExitModalOpen(false);
-
-    if (isReviewMode || !attempts[question.id]?.submitted) {
-      startQuestion(question.id, { review: isReviewMode, initialAttempt: apiAttempt });
-    }
   };
 
   const handleHeaderBack = () => {
     if (isBusy) return;
     if (isReviewMode) {
       pauseSession();
-      router.push(`/problem/${problemSetId}/result`);
+      router.push(resultHref);
       return;
     }
 
@@ -195,9 +206,12 @@ export function useProblemQuestionController({
 
   const handleSaveAndNavigate = async (href: string) => {
     if (isBusy || navigationPending.current) return;
+    if (href === resultHref && !canViewResult) return;
+    if (href === `/problem/${problemSetId}/questions/${question.id}${reviewQuery}`) {
+      handleCloseToc();
+      return;
+    }
     navigationPending.current = true;
-    setIsNavigating(true);
-    pauseSession();
 
     try {
       if (!attempt.submitted && !isReviewMode) {
@@ -214,9 +228,8 @@ export function useProblemQuestionController({
         });
       }
 
-      pauseSession();
       setIsTocOpen(false);
-      router.push(href);
+      startNavigation(() => router.push(href));
     } catch (saveError) {
       window.alert(
         saveError instanceof Error
@@ -225,7 +238,6 @@ export function useProblemQuestionController({
       );
     } finally {
       navigationPending.current = false;
-      setIsNavigating(false);
     }
   };
 
@@ -244,7 +256,6 @@ export function useProblemQuestionController({
   };
 
   const handleSubmitAnswer = async (submission: AnswerSubmission) => {
-    const elapsedSeconds = attempts[question.id]?.elapsedSeconds ?? apiAttempt.elapsedSeconds;
     const submittedQuestion = await submitAnswerMutation.mutateAsync({
       userId,
       problemSetId,
@@ -253,7 +264,7 @@ export function useProblemQuestionController({
         answer: question.type === 'shortAnswer' ? submission.answer : undefined,
         selectedChoiceId:
           question.type === 'multipleChoice' ? submission.selectedChoiceId : undefined,
-        elapsedSeconds,
+        elapsedSeconds: attempt.elapsedSeconds,
       },
     });
 
@@ -303,7 +314,6 @@ export function useProblemQuestionController({
       questionId: question.id,
     });
     resetQuestion(question.id);
-    startQuestion(question.id);
     if (isReviewMode) {
       router.replace(`/problem/${problemSetId}/questions/${question.id}`);
     }
@@ -312,7 +322,7 @@ export function useProblemQuestionController({
   return {
     status: 'ready',
     question,
-    questions: detail.questions,
+    questions,
     attempt,
     totalElapsedSeconds,
     completedCount: detail.summary.solvedCount,
@@ -321,16 +331,16 @@ export function useProblemQuestionController({
     isSubmitting: submitAnswerMutation.isPending,
     isRetrying: retryQuestionMutation.isPending,
     isLastQuestion,
+    canMoveNext,
+    isReviewMode,
     isTocOpen,
     isExitModalOpen,
     reviewQuery,
-    backHref: isReviewMode ? `/problem/${problemSetId}/result` : `/problem/${problemSetId}`,
+    backHref: isReviewMode ? resultHref : `/problem/${problemSetId}`,
     previousHref: previousQuestion
       ? `/problem/${problemSetId}/questions/${previousQuestion.id}${reviewQuery}`
       : undefined,
-    nextHref: nextQuestion
-      ? `/problem/${problemSetId}/questions/${nextQuestion.id}${reviewQuery}`
-      : `/problem/${problemSetId}/result`,
+    nextHref,
     handleNext,
     handleOpenToc,
     handleCloseToc,

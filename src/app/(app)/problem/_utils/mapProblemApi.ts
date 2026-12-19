@@ -199,7 +199,7 @@ export function mapProblemSetDetail(response: ApiProblemSetDetail): ProblemSetDe
         no: question.order,
         title: question.title,
         type: question.type,
-        status: mapProblemStatus(question.status),
+        status: question.status === undefined ? undefined : mapProblemStatus(question.status),
       })),
   };
 }

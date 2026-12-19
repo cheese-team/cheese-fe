@@ -33,7 +33,7 @@ export function CalendarToolbar({
           <button
             type="button"
             onClick={onClickToday}
-            className="bg-bg-white hover:bg-bg-2 flex h-8 w-[60px] items-center justify-center rounded-[13px] border border-gray-300 text-[14px] leading-[20px] font-medium tracking-normal text-gray-700 transition outline-none"
+            className="bg-bg-white hover:bg-bg-2 flex h-8 w-[60px] items-center justify-center rounded-[13px] border border-gray-300 text-[14px] leading-[20px] font-medium tracking-normal text-gray-700 transition"
           >
             오늘
           </button>
@@ -42,7 +42,7 @@ export function CalendarToolbar({
             type="button"
             onClick={onClickPrev}
             aria-label="이전"
-            className="bg-bg-white hover:bg-bg-2 flex h-8 w-10 items-center justify-center rounded-[13px] border border-gray-300 text-gray-500 transition outline-none"
+            className="bg-bg-white hover:bg-bg-2 flex h-8 w-10 items-center justify-center rounded-[13px] border border-gray-300 text-gray-500 transition"
           >
             <ChevronIcon direction={prevDirection} width={14} className="block" />
           </button>
@@ -51,7 +51,7 @@ export function CalendarToolbar({
             type="button"
             onClick={onClickNext}
             aria-label="다음"
-            className="bg-bg-white hover:bg-bg-2 flex h-8 w-10 items-center justify-center rounded-[13px] border border-gray-300 text-gray-500 transition outline-none"
+            className="bg-bg-white hover:bg-bg-2 flex h-8 w-10 items-center justify-center rounded-[13px] border border-gray-300 text-gray-500 transition"
           >
             <ChevronIcon direction={nextDirection} width={14} className="block" />
           </button>

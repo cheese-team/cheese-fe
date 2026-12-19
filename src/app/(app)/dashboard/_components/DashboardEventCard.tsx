@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { getEventColorTokens } from '@/app/(app)/calendar/_model/constants';
 import type { CalendarEvent } from '@/app/(app)/calendar/_model/types';
+import { getCalendarEventTitle } from '@/lib/textPreview';
 
 import {
   formatDashboardDeadlineLabel,
@@ -40,7 +41,9 @@ export default function DashboardEventCard({ event }: DashboardEventCardProps) {
         </span>
       </div>
 
-      <h3 className="mb-2 h-[30px] truncate leading-[30px] font-bold">{event.title}</h3>
+      <h3 className="mb-2 h-[30px] truncate leading-[30px] font-bold">
+        {getCalendarEventTitle(event.title, event.memo)}
+      </h3>
 
       <div className="flex flex-col text-[14px] leading-[30px] text-gray-700">
         <p className="h-[30px]">{timeRange}</p>

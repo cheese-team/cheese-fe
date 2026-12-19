@@ -41,8 +41,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <HydrationBoundary state={dehydrate(queryClient)}>
       <MemoStoreProvider>
         <CalendarStoreProvider>
-          <div className="flex min-h-dvh">
-            <AppSidebar />
+          <div className="group/app flex min-h-dvh">
+            <div data-app-controls className="contents">
+              <AppSidebar />
+            </div>
 
             <div className="flex h-dvh min-w-0 flex-1 flex-col">
               <DemoNotice />
@@ -54,7 +56,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               </main>
             </div>
 
-            <div className="group/floating contents">
+            <div
+              data-app-controls
+              className="group/floating contents max-md:group-has-[[data-memo-editor]]/app:hidden"
+            >
               <AppScrollToTopButton />
               <MemoFloatingWidget />
             </div>

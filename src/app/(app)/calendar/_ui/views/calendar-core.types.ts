@@ -1,15 +1,13 @@
 import type {
+  OpenCreatePopoverPayload,
+  OpenEditPopoverPayload,
+} from '../../_hooks/useCalendarModal';
+import type {
   CalendarEvent,
   CalendarEventDraft,
   CalendarSlot,
   CalendarView,
 } from '../../_model/types';
-
-export type DateCellPopoverPayload = {
-  draft: CalendarEventDraft;
-  rect: DOMRect;
-  placement?: 'auto' | 'cell-center';
-};
 
 export type CalendarCoreProps = {
   view: CalendarView;
@@ -19,9 +17,9 @@ export type CalendarCoreProps = {
   interactionLocked?: boolean;
   onTitleChange?: (title: string) => void;
   onSelectSlot?: (slot: CalendarSlot) => void;
-  onClickEvent?: (payload: { event: Partial<CalendarEventDraft>; rect: DOMRect }) => void;
+  onClickEvent?: (payload: OpenEditPopoverPayload) => void;
   onDeleteEvent?: (eventId: string) => void;
-  onClickDateCell?: (payload: DateCellPopoverPayload) => void;
+  onClickDateCell?: (payload: OpenCreatePopoverPayload) => void;
 };
 
 export type MonthDensity = 'comfortable' | 'compact';

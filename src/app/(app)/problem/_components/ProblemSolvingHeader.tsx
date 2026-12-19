@@ -32,13 +32,16 @@ export default function ProblemSolvingHeader({
         />
       </span>
 
-      <span>{title}</span>
+      <span className="truncate" title={title}>
+        {title}
+      </span>
     </>
   );
-  const backClassName = 'flex items-center gap-[20px] text-[20px] leading-[30px] font-medium';
+  const backClassName =
+    'flex min-w-0 items-center gap-2 text-left text-[20px] leading-[30px] font-medium @min-[640px]:gap-5';
 
   return (
-    <header className="bg-bg-1 flex h-[80px] shrink-0 items-center justify-between border-b border-gray-300 px-[32px]">
+    <header className="bg-bg-1 flex h-[80px] shrink-0 items-center justify-between gap-3 border-b border-gray-300 px-3 @min-[640px]:px-8">
       {onBack ? (
         <button type="button" className={backClassName} onClick={onBack}>
           {backContent}
@@ -49,15 +52,15 @@ export default function ProblemSolvingHeader({
         </Link>
       )}
 
-      <div className="flex h-full items-center gap-[24px]">
-        <span className="mr-[16px] text-[24px] leading-[30px] font-medium text-gray-950">
+      <div className="flex h-full shrink-0 items-center gap-2 @min-[640px]:gap-6">
+        <span className="text-[24px] leading-[30px] font-medium text-gray-950 @min-[640px]:mr-4">
           {elapsedTime}
         </span>
 
-        <div className="h-[50px] w-px bg-gray-300" />
+        <div className="hidden h-[50px] w-px bg-gray-300 @min-[640px]:block" />
 
         <div className="flex items-center gap-[12px]">
-          <div className="h-[6px] w-[300px] overflow-hidden rounded-full border border-gray-500 bg-gray-300">
+          <div className="hidden h-[6px] w-[min(300px,28cqw)] overflow-hidden rounded-full border border-gray-500 bg-gray-300 @min-[768px]:block">
             <div className="bg-secondary-600 h-full" style={{ width: `${progressPercent}%` }} />
           </div>
 
@@ -66,7 +69,7 @@ export default function ProblemSolvingHeader({
           </span>
         </div>
 
-        <div className="h-[50px] w-px bg-gray-300" />
+        <div className="hidden h-[50px] w-px bg-gray-300 @min-[640px]:block" />
 
         <button
           type="button"

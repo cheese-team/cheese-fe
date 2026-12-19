@@ -1,5 +1,11 @@
 import type { EventColorId } from './types';
 
+export const CALENDAR_EVENT_POPOVER = {
+  width: 301,
+  height: 518,
+  viewportPadding: 12,
+} as const;
+
 export type EventColorTokens = {
   defaultBg: string;
   hoverBg: string;

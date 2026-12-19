@@ -15,19 +15,20 @@ import interactionPlugin, { type DateClickArg } from '@fullcalendar/interaction'
 import FullCalendar from '@fullcalendar/react';
 import timeGridPlugin from '@fullcalendar/timegrid';
 
+import { Button } from '@/components/common/Button';
+import { getCalendarEventTitle } from '@/lib/textPreview';
+
 import {
   addDaysToCalendarDate,
   addHoursToCalendarDateTime,
-  combineDateAndTime,
   formatCalendarTitle,
   formatEnglishHourLabel,
   formatKoreanWeekday,
+  getDefaultTimedRange,
   isSameCalendarDate,
   normalizeCalendarValue,
 } from '../../_lib/date';
-import type { CalendarEvent } from '../../_model/types';
-import { MonthEventChip } from '../event/MonthEventChip';
-import { TimeGridEventChip } from '../event/TimeGridEventChip';
+import { CalendarEventChip } from '../event/CalendarEventChip';
 import {
   ALL_DAY_SECTION_HEIGHT,
   DEFAULT_MONTH_LAYOUT,
@@ -222,6 +223,7 @@ export function CalendarCore({
 
       onClickEvent?.({
         rect: arg.el.getBoundingClientRect(),
+        trigger: arg.el === document.activeElement ? arg.el : undefined,
         event: {
           id: sourceEvent.sourceId,
           title: arg.event.title ?? '',
@@ -241,22 +243,16 @@ export function CalendarCore({
     [interactionLocked, onClickEvent],
   );
 
-  /**
-   * 월간/종일 영역 날짜 클릭은 종일 draft 생성으로 연결한다.
-   */
-  const handleDateClick = useCallback(
-    (arg: DateClickArg) => {
+  const openDatePopover = useCallback(
+    (date: Date, rect: DOMRect, trigger?: HTMLElement) => {
       if (interactionLocked) return;
-
-      const rect = resolveDateClickRect(arg);
-      const dateKey = normalizeCalendarValue(arg.date, { allDay: true });
-
+      const dateKey = normalizeCalendarValue(date, { allDay: true });
       if (!dateKey) return;
-      if (view !== 'month' && !arg.allDay) return;
 
       if (view !== 'month') {
         onClickDateCell?.({
           rect,
+          trigger,
           draft: {
             title: '',
             start: dateKey,
@@ -267,22 +263,28 @@ export function CalendarCore({
         return;
       }
 
-      const start = combineDateAndTime(dateKey, '22:00');
-      const end = combineDateAndTime(dateKey, '23:30');
-
-      if (!start || !end) return;
+      const range = getDefaultTimedRange(dateKey);
+      if (!range) return;
 
       onClickDateCell?.({
         rect,
+        trigger,
         draft: {
           title: '',
-          start,
-          end,
+          ...range,
           allDay: false,
         },
       });
     },
     [interactionLocked, onClickDateCell, view],
+  );
+
+  const handleDateClick = useCallback(
+    (arg: DateClickArg) => {
+      if (view !== 'month' && !arg.allDay) return;
+      openDatePopover(arg.date, resolveDateClickRect(arg));
+    },
+    [openDatePopover, view],
   );
 
   /**
@@ -297,6 +299,7 @@ export function CalendarCore({
 
       onClickDateCell?.({
         rect: slotEl.getBoundingClientRect(),
+        trigger: slotEl === document.activeElement ? slotEl : undefined,
         placement: view === 'day' ? 'cell-center' : 'auto',
         draft: {
           title: '',
@@ -387,58 +390,21 @@ export function CalendarCore({
     [getApi, today],
   );
 
-  const renderMonthEventContent = useCallback(
-    (arg: EventContentArg) => {
-      const ext = arg.event.extendedProps as CalendarRenderEventExtendedProps;
-      const sourceEvent = getRenderedEventSource(arg.event);
-
-      const monthEvent: CalendarEvent = {
-        id: sourceEvent.sourceId,
-        title: arg.event.title,
-        start: sourceEvent.sourceStart,
-        end: sourceEvent.sourceEnd,
-        allDay: sourceEvent.sourceAllDay,
-        memo: ext.memo,
-        spaceId: ext.spaceId,
-        colorId: ext.colorId,
-        reminderMinutes: ext.reminderMinutes,
-        location: ext.location,
-        url: ext.url,
-        category: ext.category,
-      };
+  const renderEventContent = useCallback(
+    ({ event }: EventContentArg) => {
+      const { colorId, memo } = event.extendedProps as CalendarRenderEventExtendedProps;
+      const { sourceId } = getRenderedEventSource(event);
 
       return (
-        <MonthEventChip
-          event={monthEvent}
-          onDelete={
-            onDeleteEvent
-              ? () => {
-                  onDeleteEvent(sourceEvent.sourceId);
-                }
-              : undefined
-          }
+        <CalendarEventChip
+          variant={view === 'month' || event.allDay ? 'month' : 'timegrid'}
+          title={getCalendarEventTitle(event.title, memo)}
+          colorId={colorId}
+          onDelete={onDeleteEvent && !interactionLocked ? () => onDeleteEvent(sourceId) : undefined}
         />
       );
     },
-    [onDeleteEvent],
-  );
-
-  const renderTimeGridEventContent = useCallback(
-    (arg: EventContentArg) => {
-      const ext = arg.event.extendedProps as CalendarRenderEventExtendedProps;
-      const sourceEvent = getRenderedEventSource(arg.event);
-
-      return (
-        <TimeGridEventChip
-          title={arg.event.title}
-          colorId={ext.colorId}
-          onDelete={() => {
-            onDeleteEvent?.(sourceEvent.sourceId);
-          }}
-        />
-      );
-    },
-    [onDeleteEvent],
+    [interactionLocked, onDeleteEvent, view],
   );
 
   const renderTimeGridHeader = useCallback(
@@ -591,6 +557,28 @@ export function CalendarCore({
       data-month-week-count={monthLayout.weekCount}
       style={calendarStyle}
     >
+      {onClickDateCell && (
+        <div className="absolute top-2 left-2 z-10">
+          <div className="sr-only focus-within:not-sr-only">
+            <Button
+              size={36}
+              variant="outlinePrimary"
+              paddingX={12}
+              aria-haspopup="dialog"
+              aria-disabled={interactionLocked}
+              onClick={(event) =>
+                openDatePopover(
+                  getApi()?.getDate() ?? today,
+                  event.currentTarget.getBoundingClientRect(),
+                  event.currentTarget,
+                )
+              }
+            >
+              일정 추가
+            </Button>
+          </div>
+        </div>
+      )}
       <FullCalendar
         ref={calendarRef}
         plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
@@ -609,11 +597,7 @@ export function CalendarCore({
         select={handleSelect}
         dateClick={handleDateClick}
         eventClick={handleEventClick}
-        eventContent={(arg) => {
-          return view === 'month' || arg.event.allDay
-            ? renderMonthEventContent(arg)
-            : renderTimeGridEventContent(arg);
-        }}
+        eventContent={renderEventContent}
         eventClassNames={getEventClassNames}
         eventDisplay="block"
         displayEventTime={false}
