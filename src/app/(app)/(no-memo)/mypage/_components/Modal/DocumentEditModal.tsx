@@ -12,6 +12,8 @@ import DeleteIcon from '@/assets/icons/common/close.svg';
 import { ApiError } from '@/api/client';
 import { useUploadDocument } from '@/queries/files/useUploadDocument';
 
+import { decodeFileName } from '@/lib/decodeFileName';
+
 import type { DocumentPurpose } from '@/api/files.api';
 import type { ProfileDocument } from '@/types/profile';
 
@@ -142,7 +144,7 @@ export default function DocumentEditModal({
 
           <Input
             label={`${inputLabel} 파일`}
-            value={fileName}
+            value={decodeFileName(fileName)}
             readOnly
             disabled={isDisabled}
             placeholder="파일 첨부"
