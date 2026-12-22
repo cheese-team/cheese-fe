@@ -30,6 +30,7 @@ type JobPostCardProps = {
   onToggleLike: (variables: ToggleJobPostLikeParams) => void;
   isLikePending?: boolean;
   isApplyPending?: boolean;
+  isDirectApplyRestricted?: boolean;
 };
 
 export default function JobPostCard({
@@ -38,6 +39,7 @@ export default function JobPostCard({
   onToggleLike,
   isLikePending = false,
   isApplyPending = false,
+  isDirectApplyRestricted = false,
 }: JobPostCardProps) {
   const isClosed = isRecruitClosed(post.deadline);
 
@@ -120,6 +122,7 @@ export default function JobPostCard({
           isClosed={isClosed}
           isApplied={post.isApplied}
           isApplyPending={isApplyPending}
+          isDirectApplyRestricted={isDirectApplyRestricted}
         />
       </div>
     </article>

@@ -10,12 +10,14 @@ export default function JobApplyAction({
   isClosed,
   isApplied = false,
   isApplyPending = false,
+  isDirectApplyRestricted = false,
 }: {
   apply: ApplyInfo;
   onDirectApply: () => void;
   isClosed: boolean;
   isApplied?: boolean;
   isApplyPending?: boolean;
+  isDirectApplyRestricted?: boolean;
 }) {
   if (isApplied) {
     return (
@@ -44,7 +46,11 @@ export default function JobApplyAction({
   }
 
   return (
-    <Button width={100} onClick={onDirectApply} disabled={isClosed || isApplyPending}>
+    <Button
+      width={100}
+      onClick={onDirectApply}
+      disabled={isApplyPending || isDirectApplyRestricted}
+    >
       {isApplyPending ? '지원 중...' : APPLY_LABEL[apply.type]}
     </Button>
   );

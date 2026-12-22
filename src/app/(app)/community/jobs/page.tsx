@@ -14,10 +14,13 @@ import { COMMUNITY_LIST_LIMIT, isCommunitySort } from '@/app/(app)/community/_co
 import { useJobPosts } from '@/queries/community/useJobPosts';
 import { useToggleJobPostLike } from '@/queries/community/useToggleJobPostLike';
 import { useApplyJobPost } from '@/queries/community/useApplyJobPost';
+import { useCurrentUser } from '@/queries/auth/useCurrentUser';
 import { isRecruitClosed } from '@/lib/formatDeadline';
 
 export default function CommunityJobsPage() {
   const searchParams = useSearchParams();
+  const { data: user } = useCurrentUser();
+  const isDirectApplyRestricted = user?.account.profileType !== 'personal';
   const [selectedApplyPostId, setSelectedApplyPostId] = useState<string | null>(null);
 
   const sortParam = searchParams.get('sort');
@@ -99,9 +102,16 @@ export default function CommunityJobsPage() {
           key={jobPost.id}
           post={jobPost}
           onDirectApply={() => {
-            if (isApplyPending || jobPost.isApplied || isRecruitClosed(jobPost.deadline)) return;
+            if (
+              isDirectApplyRestricted ||
+              isApplyPending ||
+              jobPost.isApplied ||
+              isRecruitClosed(jobPost.deadline)
+            )
+              return;
             setSelectedApplyPostId(jobPost.id);
           }}
+          isDirectApplyRestricted={isDirectApplyRestricted}
           isApplyPending={isApplyPending && applyingJobId === jobPost.id}
           onToggleLike={toggleJobPostLike}
           isLikePending={isLikePending}
@@ -124,7 +134,7 @@ export default function CommunityJobsPage() {
           </Button>
         </div>
       )}
-      {selectedApplyPost && (
+      {selectedApplyPost && !isDirectApplyRestricted && (
         <ApplyModal
           key={selectedApplyPost.id}
           post={selectedApplyPost}
