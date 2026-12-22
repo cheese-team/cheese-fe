@@ -2,6 +2,10 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
+type UpdateSearchParamsArgs =
+  | [key: string, value: string]
+  | [updates: Record<string, string | null>];
+
 /**
  * 현재 URL의 search params를 수정하고 라우팅합니다.
  */
@@ -10,12 +14,7 @@ export function useUpdateSearchParams() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  function updateSearchParams(key: string, value: string): void;
-  function updateSearchParams(updates: Record<string, string | null>): void;
-  function updateSearchParams(
-    keyOrUpdates: string | Record<string, string | null>,
-    value?: string,
-  ) {
+  return (...[keyOrUpdates, value]: UpdateSearchParamsArgs) => {
     const params = new URLSearchParams(searchParams.toString());
     const updates = typeof keyOrUpdates === 'string' ? { [keyOrUpdates]: value } : keyOrUpdates;
 
@@ -30,7 +29,5 @@ export function useUpdateSearchParams() {
     const queryString = params.toString();
 
     router.push(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
-  }
-
-  return updateSearchParams;
+  };
 }

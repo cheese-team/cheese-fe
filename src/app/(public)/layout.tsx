@@ -10,7 +10,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         </Link>
       </header>
 
-      <div className="flex min-h-dvh items-center justify-center py-40">{children}</div>
+      <main className="flex min-h-dvh items-center justify-center py-40">{children}</main>
     </div>
   );
 }
