@@ -83,7 +83,7 @@ function CommunityInvitation() {
 
 export function LandingPage() {
   return (
-    <div className="bg-white pb-px text-gray-950">
+    <main className="bg-white pb-px text-gray-950">
       <section
         aria-labelledby="landing-title"
         className="flex flex-col items-center gap-14 bg-[linear-gradient(180deg,#fff_66.346%,var(--color-secondary-100)_100%)] px-6 py-20 lg:gap-[100px] lg:py-[105.5px]"
@@ -204,6 +204,6 @@ export function LandingPage() {
           </Button>
         </div>
       </section>
-    </div>
+    </main>
   );
 }
