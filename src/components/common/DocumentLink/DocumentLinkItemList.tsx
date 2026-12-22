@@ -1,6 +1,7 @@
 import DocumentLinkItem from './DocumentLinkItem';
 
 import { cn } from '@/lib/cn';
+import { decodeFileName } from '@/lib/decodeFileName';
 
 import FileIcon from '@/assets/icons/common/file.svg';
 import LinkIcon from '@/assets/icons/common/link.svg';
@@ -25,7 +26,7 @@ export default function DocumentLinkItemList({
       {document.fileUrl && (
         <DocumentLinkItem
           href={document.fileUrl}
-          label={document.fileName}
+          label={decodeFileName(document.fileName)}
           icon={<FileIcon className="h-3 w-3 text-gray-500" />}
           labelClassName={labelClassName}
         />
