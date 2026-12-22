@@ -21,10 +21,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const initialSessionRevision = getAuthSessionRevision(cookieStore.toString());
   return (
     <html lang="ko">
-      <body>
-        <QueryProvider initialSessionRevision={initialSessionRevision}>
-          <main className="min-h-dvh">{children}</main>
-        </QueryProvider>
+      <body className="min-h-dvh">
+        <QueryProvider initialSessionRevision={initialSessionRevision}>{children}</QueryProvider>
       </body>
     </html>
   );
