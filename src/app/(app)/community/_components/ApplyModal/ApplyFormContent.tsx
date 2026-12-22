@@ -5,6 +5,8 @@ import { DocumentLinkItem } from '@/components/common/DocumentLink';
 
 import { useMypage } from '@/queries/mypage/useMypage';
 
+import { decodeFileName } from '@/lib/decodeFileName';
+
 import ShareIcon from '@/assets/icons/common/contact.svg';
 import EditIcon from '@/assets/icons/common/edit.svg';
 import FileIcon from '@/assets/icons/common/file.svg';
@@ -51,7 +53,7 @@ export default function ApplyFormContent({
       ? [
           {
             href: personalProfile.additionalDocument.fileUrl,
-            label: personalProfile.additionalDocument.fileName,
+            label: decodeFileName(personalProfile.additionalDocument.fileName),
             icon: <FileIcon className="h-3" />,
           },
           {
@@ -61,7 +63,7 @@ export default function ApplyFormContent({
           },
           {
             href: personalProfile.coverLetter.fileUrl,
-            label: personalProfile.coverLetter.fileName,
+            label: decodeFileName(personalProfile.coverLetter.fileName),
             icon: <FileIcon className="h-3" />,
           },
           {

@@ -8,6 +8,7 @@ import CommunityListState from '@/app/(app)/community/_components/CommunityListS
 import { useJobBookmarks } from '@/queries/mypage/useJobBookmarks';
 import { useToggleJobPostLike } from '@/queries/community/useToggleJobPostLike';
 import { useApplyJobPost } from '@/queries/community/useApplyJobPost';
+import { useCurrentUser } from '@/queries/auth/useCurrentUser';
 
 import { isRecruitClosed } from '@/lib/formatDeadline';
 
@@ -19,6 +20,8 @@ type JobBookmarkListProps = {
 };
 
 export default function JobBookmarkList({ sort, keyword }: JobBookmarkListProps) {
+  const { data: user } = useCurrentUser();
+  const isDirectApplyRestricted = user?.account.profileType !== 'personal';
   const [selectedApplyPostId, setSelectedApplyPostId] = useState<string | null>(null);
 
   const {
@@ -120,8 +123,15 @@ export default function JobBookmarkList({ sort, keyword }: JobBookmarkListProps)
           onToggleLike={toggleLike}
           isLikePending={isLikePending}
           isApplyPending={isApplyPending && applyingJobId === jobPost.id}
+          isDirectApplyRestricted={isDirectApplyRestricted}
           onDirectApply={() => {
-            if (isApplyPending || jobPost.isApplied || isRecruitClosed(jobPost.deadline)) return;
+            if (
+              isDirectApplyRestricted ||
+              isApplyPending ||
+              jobPost.isApplied ||
+              isRecruitClosed(jobPost.deadline)
+            )
+              return;
             setSelectedApplyPostId(jobPost.id);
           }}
         />
@@ -145,7 +155,7 @@ export default function JobBookmarkList({ sort, keyword }: JobBookmarkListProps)
         />
       )}
 
-      {selectedApplyPost && (
+      {selectedApplyPost && !isDirectApplyRestricted && (
         <ApplyModal
           key={selectedApplyPost.id}
           post={selectedApplyPost}

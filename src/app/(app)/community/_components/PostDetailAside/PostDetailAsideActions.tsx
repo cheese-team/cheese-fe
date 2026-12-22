@@ -6,6 +6,8 @@ import { Button } from '@/components/common/Button';
 
 import ApplyModal from '../ApplyModal';
 
+import { useCurrentUser } from '@/queries/auth/useCurrentUser';
+
 import { formatLikeCount } from '@/lib/formatLikeCount';
 
 import LikeOutlineIcon from '@/assets/icons/common/like-outline.svg';
@@ -38,6 +40,7 @@ export default function PostDetailAsideActions({
   onApply,
   isApplyPending = false,
 }: PostDetailAsideActionsProps) {
+  const { data: user } = useCurrentUser();
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [isLiked, setIsLiked] = useState(post.isLiked);
 
@@ -56,9 +59,12 @@ export default function PostDetailAsideActions({
 
   const displayedIsLiked = onToggleLike ? post.isLiked : isLiked;
   const isApplied = post.isApplied;
+  const isDirectJobApply = 'apply' in post && post.apply.type === 'direct';
+  const isCompanyApplyRestricted = isDirectJobApply && user?.account.profileType === 'company';
+  const isApplyRestricted = isDirectJobApply && user?.account.profileType !== 'personal';
 
   const handleApplyClick = () => {
-    if (isClosed || isApplyPending || isApplied) return;
+    if (isClosed || isApplyPending || isApplied || isApplyRestricted) return;
     if ('apply' in post) {
       if (post.apply.type === 'homepage') {
         window.open(post.apply.url, '_blank', 'noopener,noreferrer');
@@ -89,7 +95,7 @@ export default function PostDetailAsideActions({
 
       {onApply && (
         <Button
-          disabled={isClosed || isApplyPending || isApplied}
+          disabled={isClosed || isApplyPending || isApplied || isApplyRestricted}
           onClick={handleApplyClick}
           size={54}
           className="gap-3"
@@ -105,10 +111,14 @@ export default function PostDetailAsideActions({
         </Button>
       )}
 
+      {onApply && isCompanyApplyRestricted && (
+        <p className="text-center text-[14px] text-gray-600">개인회원만 지원할 수 있습니다.</p>
+      )}
+
       {onApply && (
         <ApplyModal
           post={post}
-          isOpen={isApplyModalOpen}
+          isOpen={isApplyModalOpen && !isApplyRestricted}
           onClose={() => setIsApplyModalOpen(false)}
           onApply={onApply}
           isApplyPending={isApplyPending}
